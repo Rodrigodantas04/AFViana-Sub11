@@ -5,6 +5,12 @@ import { prefs, esc, icon, badge, teamBadge, clubBadge, compareBars, brand, head
 export { prefs };
 import { installHelp } from './install.js';
 
+/** "1.ª Fase em curso", or, between phases, when the next one starts. */
+const phaseNow = (data, phase) => {
+  const waiting = id => data.matches.filter(m => m.phaseId === id && m.status === 'scheduled');
+  const next = data.phases[data.phases.indexOf(phase) + 1], first = next && !waiting(phase.id).length && waiting(next.id).map(m => m.date).filter(Boolean).sort()[0];
+  return first ? `${next.name} começa ${dateLabel(first).toLowerCase()}` : `${phase.name} em curso`;
+};
 const selected = (a, b) => a === b ? ' selected' : '';
 const number = (value, digits = 1) => value === null || value === undefined || Number.isNaN(value) ? '—' : Number(value).toLocaleString('pt-PT', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 const percent = value => value === null ? '—' : `${Math.round(value * 100)}%`;
@@ -71,7 +77,7 @@ function home(data, url) {
   const group = groups.find(g => g.id === url.searchParams.get('serie')) ?? groups.find(g => prefs.myTeam && g.teamIds.includes(prefs.myTeam)) ?? groups[0];
   const scheduled = teamFirst(data, upcomingMatches(data), 3);
   const n = (value, one, many) => `<span><b>${value}</b> ${value === 1 ? one : many}</span>`;
-  return `<header class="home-head"><div><h1 tabindex="-1">${esc(data.competition.shortName)}</h1><p class="muted">${esc(data.competition.category)} · ${esc(data.competition.region)} · ${esc(phase.name)} em curso</p></div>${textLink(competitionPath(data), 'A competição')}</header>
+  return `<header class="home-head"><div><h1 tabindex="-1">${esc(data.competition.shortName)}</h1><p class="muted">${esc(data.competition.category)} · ${esc(data.competition.region)} · ${esc(phaseNow(data, phase))}</p></div>${textLink(competitionPath(data), 'A competição')}</header>
   <p class="home-numbers" aria-label="A competição em números">${n(data.stats.activeTeams, 'equipa', 'equipas')}${n(data.stats.played, 'jogo', 'jogos')}${n(data.stats.goals, 'golo', 'golos')}${n(groups.length, 'série', 'séries')}</p>${myTeamStrip(data)}
   <section class="section">${heading('', 'Últimos resultados', '', textLink('/jogos?estado=finished', 'Todos os resultados'))}${matchGrid(data, teamFirst(data, recentMatches(data), 6))}</section>
   <section class="section home-columns"><div class="panel"><div class="panel-heading"><div><h2>Classificação</h2></div><form action="/" class="inline-form">${groupSelect(data, group?.id, phase.id)}<button type="submit" class="sr-only">Selecionar série</button></form></div>${group ? standings(data, group) : pendingPhase(data, phase)}<div class="panel-bottom">${group ? textLink(groupPath(data, group.id), `Explorar a Série ${group.letter}`) : ''}</div></div><div class="panel scorers-preview"><div class="panel-heading"><div><h2>Bota de Ouro</h2></div>${icon('trophy', 'accent')}</div>${topScorersPreview(data)}<div class="panel-bottom">${textLink('/marcadores', 'Ver marcadores')}</div></div></section>
@@ -79,7 +85,7 @@ function home(data, url) {
   <section class="section">${heading('', `Séries · ${phase.name}`, '', textLink(competitionPath(data), 'A competição'))}${groupCards(data, phase.id)}</section>`;
 }
 function competition(data) {
-  return `${pageHeading(`${data.competition.category} · ${data.competition.season}`, data.competition.name, `${data.competition.region}. Duas fases, seis séries em cada uma.`)}<div class="page-actions"><a class="button" href="/jogos">${icon('calendar')} Calendário e resultados</a><a class="button button-secondary" href="/estatisticas">${icon('chart')} Estatísticas</a></div><div class="metrics">${metric(data.stats.activeTeams, 'Equipas em prova', 'shield')}${metric(data.stats.played, 'Jogos realizados', 'calendar')}${metric(data.stats.goals, 'Golos', 'ball')}${metric(number(data.stats.goals / Math.max(data.stats.played, 1)), 'Golos por jogo', 'chart')}</div>${data.phases.map(p => `<section class="section">${heading(p.state === 'pending' ? 'Por definir' : p.state === 'finished' ? 'Concluída' : 'Em curso', p.name, '', p.state === 'pending' ? '' : textLink(`${competitionPath(data)}/${p.id}`, `Ver ${p.name}`))}${groupCards(data, p.id)}</section>`).join('')}`;
+  return `${pageHeading(`${data.competition.category} · ${data.competition.season}`, data.competition.name, `${data.competition.region}. Duas fases: ${data.phases.map(p => `${p.groupIds.length} séries na ${p.name.replace('Fase', 'fase')}`).join(' e ')}.`)}<div class="page-actions"><a class="button" href="/jogos">${icon('calendar')} Calendário e resultados</a><a class="button button-secondary" href="/estatisticas">${icon('chart')} Estatísticas</a></div><div class="metrics">${metric(data.stats.activeTeams, 'Equipas em prova', 'shield')}${metric(data.stats.played, 'Jogos realizados', 'calendar')}${metric(data.stats.goals, 'Golos', 'ball')}${metric(number(data.stats.goals / Math.max(data.stats.played, 1)), 'Golos por jogo', 'chart')}</div>${data.phases.map(p => `<section class="section">${heading(p.state === 'pending' ? 'Por definir' : p.state === 'finished' ? 'Concluída' : 'Em curso', p.name, '', p.state === 'pending' ? '' : textLink(`${competitionPath(data)}/${p.id}`, `Ver ${p.name}`))}${groupCards(data, p.id)}</section>`).join('')}`;
 }
 function phaseView(data, phaseId) {
   const phase = phaseById(data, phaseId);
@@ -91,7 +97,10 @@ function groupView(data, id) {
   if (!group) return notFound();
   const phase = phaseById(data, group.phaseId);
   if (!group.defined) return `${pageHeading(`${data.competition.shortName} · ${phase.name}`, `Série ${group.letter}`, 'Série por definir.')}${groupTabs(data, id)}<div class="panel">${pendingGroup(data, group)}</div>`;
-  return `${pageHeading(`${data.competition.shortName} · ${phase.name}`, `Série ${group.letter}`, `${group.teamIds.length} equipas`)}${groupTabs(data, id)}<section class="panel"><div class="panel-heading"><h2>Classificação</h2><span class="subtle-label">${esc(phase.name)}</span></div>${standings(data, group)}</section>${notes(group)}<section class="section">${heading('Jornada após jornada', 'Resultados da série', '', `<span class="heading-links">${textLink(`/comparar?fase=${group.phaseId}&a=${group.standings[0].teamId}&b=${group.standings[1]?.teamId ?? ''}`, 'Comparar equipas')}${textLink(`/jogos?serie=${id}`, 'Todos os jogos')}</span>`)}${matchGrid(data, recentMatches(data).filter(m => m.groupId === id).slice(0, 6))}</section><section class="section">${heading('O que vem a seguir', 'Calendário')}${matchGrid(data, upcomingMatches(data).filter(m => m.groupId === id).slice(0, 6))}</section>`;
+  // Before the first game there are no results, after the last one no calendar: show only what exists.
+  const played = recentMatches(data).filter(m => m.groupId === id).slice(0, 6), next = upcomingMatches(data).filter(m => m.groupId === id).slice(0, 6);
+  const links = `<span class="heading-links">${textLink(`/comparar?fase=${group.phaseId}&a=${group.standings[0].teamId}&b=${group.standings[1]?.teamId ?? ''}`, 'Comparar equipas')}${textLink(`/jogos?serie=${id}`, 'Todos os jogos')}</span>`;
+  return `${pageHeading(`${data.competition.shortName} · ${phase.name}`, `Série ${group.letter}`, `${group.teamIds.length} equipas`)}${groupTabs(data, id)}<section class="panel"><div class="panel-heading"><h2>Classificação</h2><span class="subtle-label">${esc(phase.name)}</span></div>${standings(data, group)}</section>${notes(group)}${played.length || !next.length ? `<section class="section">${heading('Jornada após jornada', 'Resultados da série', '', links)}${matchGrid(data, played)}</section>` : ''}${next.length ? `<section class="section">${heading('O que vem a seguir', 'Calendário', '', played.length ? '' : links)}${matchGrid(data, next)}</section>` : ''}`;
 }
 function games(data, url) {
   const q = url.searchParams.get('q') ?? '', group = url.searchParams.get('serie') ?? '', round = url.searchParams.get('jornada') ?? '', status = url.searchParams.get('estado') ?? '', phase = url.searchParams.get('fase') ?? '';

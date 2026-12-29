@@ -7,7 +7,8 @@
  */
 import { createHash } from 'node:crypto';
 import { importCompetition } from '../lib/competition.js';
-import { applyChange, validateChange, OWN_GOAL_LABEL } from '../lib/writer.js';
+import { programSummary } from '../lib/phase2-program.js';
+import { applyChange, validateChange, roundDates, OWN_GOAL_LABEL } from '../lib/writer.js';
 import { projectDataset } from '../lib/projection.js';
 import { todayLisbon } from '../src/domain.js';
 import { authConfigured, verifyPassword, issueToken, readToken, sessionCookie, sameOrigin } from './auth.js';
@@ -21,9 +22,9 @@ const json = (value, status = 200, extra = {}) => new Response(JSON.stringify(va
 const problem = (message, status, extra) => json({ message }, status, extra);
 const sha = text => createHash('sha256').update(text).digest('hex');
 const LIVE_KEY = 'public/live-v2.json', WRITE_LOCK = 'locks/write', REFRESH_LOCK = 'locks/refresh', OPS = 'operations/log', HIDDEN = 'privacy/hidden';
-const SUCCESS = { rename: 'Nome corrigido em todos os jogos. O site já mostra o jogador junto.', result: 'Resultado gravado. O site já mostra o novo resultado.', clear: 'Resultado apagado. O jogo voltou a «por realizar».', date: 'Data gravada.', teams: 'Equipas gravadas. Os jogos da série já aparecem no site.' };
+const SUCCESS = { rename: 'Nome corrigido em todos os jogos. O site já mostra o jogador junto.', result: 'Resultado gravado. O site já mostra o novo resultado.', clear: 'Resultado apagado. O jogo voltou a «por realizar».', date: 'Data gravada.', dates: 'Datas da 2.ª fase gravadas. O site já as mostra.', program: 'Programa da 2.ª fase carregado. Os jogos já aparecem no site.', teams: 'Equipas gravadas. Os jogos da série já aparecem no site.' };
 
-export function createApp({ storage, source, env = {}, config, policy, snapshot, crests = {}, colors = {}, refreshSeconds = 60, now = Date.now, log = () => {} }) {
+export function createApp({ storage, source, env = {}, config, program = null, policy, snapshot, crests = {}, colors = {}, refreshSeconds = 60, now = Date.now, log = () => {} }) {
   const today = () => todayLisbon(new Date(now()));
   // The public cache is only reused while the publishing rules and code are the same (a deploy with new
   // colours, crests or policy must rebuild it even if the workbook did not change).
@@ -38,12 +39,12 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
 
   /** Import + project; persist the public cache. */
   async function rebuild(read) {
-    const { data, report } = importCompetition(read.bytes, config, { today: today() });
+    const { data, report, context } = importCompetition(read.bytes, config, { today: today() });
     const importedAt = new Date(now()).toISOString();
     const hidden = (await storage.get(HIDDEN))?.value ?? [];
     const live = projectDataset(data, { ...policy, excludedScorerIds: [...(policy.excludedScorerIds ?? []), ...hidden] }, { mode: 'public', today: today(), importedAt, rosters: snapshot.rosters ?? [], crests, colors });
     await storage.set(LIVE_KEY, { checkedAt: now(), sourceVersion: read.meta.version, revision: read.revision, projectionVersion: projectionVersion(), data: live });
-    return { data, report, live, read };
+    return { data, report, context, live, read };
   }
 
   /** The public dataset (live when possible) and where it came from: live, cache, snapshot or stale. */
@@ -107,7 +108,7 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(token) });
   }
 
-  function adminView(data, report, read, operations = [], hidden = []) {
+  function adminView({ data, report, context }, read, operations = [], hidden = []) {
     const issuesByMatch = new Map();
     for (const issue of report.issues) for (const id of issue.matchIds ?? (issue.matchId ? [issue.matchId] : [])) (issuesByMatch.get(id) ?? issuesByMatch.set(id, []).get(id)).push({ level: issue.level, code: issue.code, message: issue.message });
     // Last write per match; if the workbook no longer has it, someone saved over it.
@@ -125,7 +126,9 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
       checkedAt: new Date(now()).toISOString(),
       competition: data.competition,
       phases: data.phases, teams: data.teams.map(({ id, name, withdrawn }) => ({ id, name, withdrawn })),
-      groups: data.groups.map(({ id, phaseId, letter, defined, teamIds }) => ({ id, phaseId, letter, defined, teamIds })),
+      groups: data.groups.map(({ id, phaseId, letter, defined, teamIds }) => ({ id, phaseId, letter, defined, teamIds, slots: context.series[id].slotIds })),
+      phase2Dates: roundDates(context),
+      phase2Program: programSummary(data, context, program), // null once it is in the workbook
       matches: data.matches.map(m => ({
         id: m.id, phaseId: m.phaseId, groupId: m.groupId, round: m.round, date: m.date, homeId: m.homeId, awayId: m.awayId, homeGoals: m.homeGoals, awayGoals: m.awayGoals, status: m.status,
         scorers: Object.fromEntries(['home', 'away'].map(side => [side, {
@@ -173,9 +176,9 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
   async function adminState() {
     if (!source) return problem('A ligação à fonte ainda não está configurada no servidor. Nenhum resultado pode ser gravado.', 503);
     const read = await source.read();
-    const { data, report } = await rebuild(read);
+    const built = await rebuild(read);
     const operations = (await storage.get(OPS))?.value ?? [];
-    return json(adminView(data, report, read, operations, (await storage.get(HIDDEN))?.value ?? []));
+    return json(adminView(built, read, operations, (await storage.get(HIDDEN))?.value ?? []));
   }
 
   async function runOperation(request, target) {
@@ -183,7 +186,8 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
     const change = { ...await body(request), ...target };
     if (target.groupId) change.type = 'teams';
     else if (target.teamId) change.type = 'rename';
-    else if (['teams', 'rename'].includes(change.type)) return problem('Operação inválida para um jogo.', 400);
+    else if (target.phaseId) change.type = target.type;
+    else if (['teams', 'rename', 'dates', 'program'].includes(change.type)) return problem('Operação inválida para um jogo.', 400);
     try { validateChange(change); } catch (error) { return problem(error.message, error.status ?? 400); }
     const fingerprint = sha(JSON.stringify(change));
     const opKey = `operations/${change.operationId}`;
@@ -199,17 +203,17 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
       if (read.revision !== change.revision) return problem('O Excel foi alterado depois de abrires este ecrã. Os teus dados continuam no formulário: carrega em «Atualizar» e grava de novo.', 409, { 'X-MINHO11-Conflict': 'revision' });
       if (!read.meta.canEdit) return problem('A ligação ao Excel só tem permissão de leitura. Nada foi gravado.', 503);
       let result;
-      try { result = applyChange(read.bytes, config, change, { today: today() }); }
+      try { result = applyChange(read.bytes, config, change, { today: today(), program }); }
       catch (error) { return problem(error.message, error.status ?? 422); }
       // Private recoverable copy before replacing the Drive file (Drive also keeps its own version history).
       await storage.set(`backups/${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${read.revision.slice(0, 12)}.xlsx`, read.bytes);
       const written = await source.write(result.bytes, read);
-      const { data, report } = await rebuild(written);
-      const entry = { type: change.type, matchId: change.matchId ?? null, groupId: change.groupId ?? null, teamId: change.teamId ?? null, savedAt: new Date(now()).toISOString(), revisionBefore: read.revision, revisionAfter: written.revision, summary: result.summary, fingerprint };
+      const built = await rebuild(written);
+      const entry = { type: change.type, matchId: change.matchId ?? null, groupId: change.groupId ?? null, teamId: change.teamId ?? null, phaseId: change.phaseId ?? null, savedAt: new Date(now()).toISOString(), revisionBefore: read.revision, revisionAfter: written.revision, summary: result.summary, fingerprint };
       await storage.set(opKey, entry);
       const operations = [entry, ...((await storage.get(OPS))?.value ?? [])].slice(0, 200);
       await storage.set(OPS, operations);
-      return json({ ok: true, message: SUCCESS[change.type], state: adminView(data, report, written, operations, (await storage.get(HIDDEN))?.value ?? []) });
+      return json({ ok: true, message: SUCCESS[change.type], state: adminView(built, written, operations, (await storage.get(HIDDEN))?.value ?? []) });
     } finally { await release(); }
   }
 
@@ -225,7 +229,7 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
       if (saved.modified) {
         const operations = [{ type: input.hidden ? 'hide' : 'show', scorerId: input.scorerId, savedAt: new Date(now()).toISOString() }, ...((await storage.get(OPS))?.value ?? [])].slice(0, 200);
         await storage.set(OPS, operations);
-        if (source) { const read = await source.read(); const { data, report } = await rebuild(read); return json({ ok: true, message: input.hidden ? 'Nome ocultado em todo o site.' : 'Nome visível outra vez.', state: adminView(data, report, read, operations, [...list]) }); }
+        if (source) { const read = await source.read(); const built = await rebuild(read); return json({ ok: true, message: input.hidden ? 'Nome ocultado em todo o site.' : 'Nome visível outra vez.', state: adminView(built, read, operations, [...list]) }); }
         return json({ ok: true });
       }
     }
@@ -249,6 +253,8 @@ export function createApp({ storage, source, env = {}, config, policy, snapshot,
     if (renameTeam && request.method === 'PUT') return runOperation(request, { teamId: renameTeam[1] });
     const group = /^groups\/(2[a-f])\/teams$/.exec(path);
     if (group && request.method === 'PUT') return runOperation(request, { groupId: group[1] });
+    const phase2 = /^phases\/fase-2\/(dates|program)$/.exec(path);
+    if (phase2 && request.method === 'PUT') return runOperation(request, { phaseId: 'fase-2', type: phase2[1] });
     if (path === 'privacy' && request.method === 'POST') return setPrivacy(request);
     return problem('Pedido não encontrado.', 404);
   }

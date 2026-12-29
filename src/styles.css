@@ -1912,6 +1912,9 @@
       display:grid;
       grid-template-columns:repeat(3,1fr)
     }
+    .group-tabs:has(a:nth-child(4):last-child) {
+      grid-template-columns:repeat(4,1fr)
+    }
     .group-tabs a {
       text-align:center;
       padding:13px 8px;

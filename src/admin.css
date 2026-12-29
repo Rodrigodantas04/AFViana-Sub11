@@ -147,6 +147,8 @@
   .phase2-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)) }
   .phase2-card { display: grid; gap: .7rem; align-content: start }
   .phase2-card h3 small { font-size: .8rem; color: var(--muted); font-weight: 600 }
+  .phase2-dates { display: grid; gap: 1rem; justify-items: start }
+  .phase2-dates-grid { display: grid; gap: .8rem; width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)) }
   .slots { display: grid; gap: .45rem; padding-left: 1.6rem }
   .slots li::marker { color: var(--muted); font-weight: 700 }
 

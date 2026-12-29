@@ -108,7 +108,14 @@ test('2.ª fase teams, date, clear and privacy go through the same protected pip
   assert.equal(r.status, 200, await r.clone().text());
   state = (await r.json()).state;
   assert.equal(state.matches.filter(m => m.groupId === '2a').length, 6);
+  assert.deepEqual(state.groups.find(g => g.id === '2a').slots, [...ids, '', '', '']);
+  r = await put('/api/admin/phases/fase-2/dates', { dates: { 1: '2027-01-09' } });
+  assert.equal(r.status, 200, await r.clone().text());
+  state = (await r.json()).state;
+  assert.equal(state.phase2Dates[1], '2027-01-09');
+  assert.equal((await app(request('/api/admin/phases/fase-2/dates', { method: 'PUT', body: { dates: { 1: '2027-01-10' } } }))).status, 401);
   const game = state.matches.find(m => m.groupId === '1a' && m.status === 'finished');
+  assert.equal((await put(`/api/admin/matches/${game.id}`, { type: 'dates', dates: { 1: '2027-01-10' } })).status, 400);
   r = await put(`/api/admin/matches/${game.id}`, { type: 'date', date: '2026-12-12' });
   state = (await r.json()).state;
   r = await put(`/api/admin/matches/${game.id}`, { type: 'clear' });
@@ -120,7 +127,7 @@ test('2.ª fase teams, date, clear and privacy go through the same protected pip
   assert.equal(state.scorers.find(s => s.id === scorer.id).hidden, true);
   const live = await (await app(request('/data/competition.json'))).json();
   assert.equal(JSON.stringify(live).includes(scorer.name), false, 'hidden name removed from public data');
-  assert.deepEqual(state.history.map(h => h.type), ['hide', 'clear', 'date', 'teams']);
+  assert.deepEqual(state.history.map(h => h.type), ['hide', 'clear', 'date', 'dates', 'teams']);
   assert.equal((await app(request('/api/admin/privacy', { method: 'POST', body: { scorerId: scorer.id, hidden: true } }))).status, 401);
   assert.equal((await app(request('/api/admin/groups/1a/teams', { method: 'PUT', body: {}, cookie }))).status, 404, 'only 2.ª fase series can be edited');
 });

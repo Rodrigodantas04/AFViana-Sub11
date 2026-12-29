@@ -102,9 +102,11 @@ function scorerSheet(title, sources, rankingRows = 40) {
   return sheetXml(rows);
 }
 
-export function buildFixtureWorkbook({ consistent = true } = {}) {
+/** sixTeams: six teams per 1.ª fase series (35 active teams), enough for the 4 × 8 programme of the 2.ª fase. */
+export function buildFixtureWorkbook({ consistent = true, sixTeams = false } = {}) {
+  const teamsIn = letter => sixTeams ? [...teamsFor(letter), `Extra ${letter}4`, `Extra ${letter}5`, `Extra ${letter}6`] : teamsFor(letter);
   const sheets = [];
-  for (const [i, letter] of [...LETTERS].entries()) sheets.push({ name: `${i === 0 ? '1ª' : '1.ª'} Fase - Série ${i + 1}`, xml: seriesSheet({ phase: 1, letter, number: i + 1, teams: teamsFor(letter), results: letter === 'A' ? RESULTS_A : letter === 'B' ? [[1, 1, 'Zé Lobo', 'Rui Dias']] : [] }) });
+  for (const [i, letter] of [...LETTERS].entries()) sheets.push({ name: `${i === 0 ? '1ª' : '1.ª'} Fase - Série ${i + 1}`, xml: seriesSheet({ phase: 1, letter, number: i + 1, teams: teamsIn(letter), results: letter === 'A' ? RESULTS_A : letter === 'B' ? [[1, 1, 'Zé Lobo', 'Rui Dias']] : [] }) });
   const phase1 = sheets.slice(0, 6);
   for (const letter of LETTERS) sheets.push({ name: `2ª Fase - Série ${letter}`, xml: seriesSheet({ phase: 2, letter, teams: [] }) });
   const phase2 = sheets.slice(6, 12);

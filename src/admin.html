@@ -86,10 +86,25 @@
       <div class="players-actions"><p id="players-state" class="muted small" role="status"></p><button type="button" class="primary" id="merge-players" disabled>Juntar selecionados</button></div>
     </section>
 
-    <section data-panel="phase2" hidden aria-labelledby="phase2-title">
+    <section data-panel="phase2" hidden aria-label="2.ª fase">
+      <div id="phase2-program" class="card phase2-dates" hidden>
+        <h3>Programa oficial da 2.ª fase</h3>
+        <p id="phase2-program-text"></p>
+        <button type="button" class="primary" id="load-program">Carregar programa oficial</button>
+        <p class="message" role="status"></p>
+      </div>
+      <div id="phase2-edit">
       <h2 id="phase2-title" class="section-title">Equipas da 2.ª fase</h2>
-      <p class="muted small">A ordem conta: o Excel gera o calendário a partir da posição de cada equipa (1 a 6). Uma série com resultados já não pode mudar de equipas aqui.</p>
+      <p class="muted small">A ordem conta: o Excel gera o calendário a partir da posição de cada equipa. Uma série com resultados já não pode mudar de equipas aqui.</p>
       <div id="phase2-groups" class="phase2-grid"></div>
+      <h2 class="section-title">Datas da 2.ª fase</h2>
+      <p class="muted small">Uma data por jornada, para todas as séries. Os jogos já realizados ou mudados à mão para outro dia ficam como estão.</p>
+      <form id="phase2-dates" class="card phase2-dates">
+        <div id="phase2-dates-list" class="phase2-dates-grid"></div>
+        <button type="submit" class="primary">Gravar datas</button>
+        <p class="message" role="status"></p>
+      </form>
+      </div>
     </section>
 
     <section data-panel="privacy" hidden aria-labelledby="privacy-title">
