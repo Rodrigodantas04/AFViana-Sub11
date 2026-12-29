@@ -1,0 +1,25 @@
+{
+  "source": "AF Viana do Castelo, «Programa de Jogos — Torneio Distrital Benjamins Gomes Ribeiro Sub-11 F8 — 2.ª Fase», recebido a 29/12/2026",
+  "groups": {
+    "A": ["sc-valenciano", "crc-tavora", "deucriste-sc", "ad-campos", "gd-areosense", "adc-perre", "desp-moncao-b", "ad-fachense"],
+    "B": ["sc-vianense", "ud-lanheses", "ad-os-limianos", "adc-aboim-sabadim", "ad-darquense", "vila-fria-1980", "atletico-arcos-ad", "ad-barroselas-a"],
+    "C": ["cc-os-torreenses", "arc-guilhadeses", "neves-fc", "torre-sc", "gd-freixo", "gd-meadela", "desp-moncao-a", "cd-cerveira"],
+    "D": ["ad-barroselas-b", "adc-anha", "sc-courense", "ac-caminha", "af-ponte-lima", "ad-ponte-barca", "perspectiva-em-jogo-ad", "ancora-praia-fc"]
+  },
+  "rounds": [
+    {"date": "2027-01-09", "games": [[1, 5], [2, 6], [3, 7], [4, 8]]},
+    {"date": "2027-01-16", "games": [[5, 4], [6, 1], [7, 2], [8, 3]]},
+    {"date": "2027-01-23", "games": [[5, 6], [1, 7], [2, 8], [4, 3]]},
+    {"date": "2027-01-30", "games": [[6, 4], [7, 5], [8, 1], [3, 2]]},
+    {"date": "2027-02-20", "games": [[6, 7], [5, 8], [1, 3], [4, 2]]},
+    {"date": "2027-02-27", "games": [[4, 7], [8, 6], [3, 5], [2, 1]]},
+    {"date": "2027-03-06", "games": [[7, 8], [6, 3], [5, 2], [1, 4]]},
+    {"date": "2027-03-13", "games": [[5, 1], [6, 2], [7, 3], [8, 4]]},
+    {"date": "2027-04-03", "games": [[4, 5], [1, 6], [2, 7], [3, 8]]},
+    {"date": "2027-04-10", "games": [[6, 5], [7, 1], [8, 2], [3, 4]]},
+    {"date": "2027-04-24", "games": [[4, 6], [5, 7], [1, 8], [2, 3]]},
+    {"date": "2027-05-01", "games": [[7, 6], [8, 5], [3, 1], [2, 4]]},
+    {"date": "2027-05-15", "games": [[7, 4], [6, 8], [5, 3], [1, 2]]},
+    {"date": "2027-05-22", "games": [[8, 7], [3, 6], [2, 5], [4, 1]]}
+  ]
+}

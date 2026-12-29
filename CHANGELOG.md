@@ -2,6 +2,12 @@
 
 ## Por publicar
 
+- **2.ª fase com o programa oficial** (29/12/2026, PDF da AF Viana do Castelo):
+  - A 2.ª fase tem quatro séries de oito equipas e 14 jornadas (224 jogos), e não as seis séries de seis que o Excel trazia preparadas. No painel, o separador «2.ª fase» tem um botão «Carregar programa oficial» que refaz só essas folhas do Excel e preenche equipas, jogos e datas de uma vez. A 1.ª fase não é tocada, fica uma cópia do Excel anterior e a operação é recusada se a 2.ª fase já tiver resultados.
+  - «Datas da 2.ª fase»: uma data por jornada, para adiamentos de uma jornada inteira. Os jogos já realizados ou mudados à mão mantêm a sua data.
+  - Correção: ao guardar uma série com uma posição vazia no meio, as equipas seguintes mudavam de posição.
+  - Página da série: antes do primeiro jogo só o calendário, depois do último só os resultados. Entre fases, a página inicial diz quando começa a seguinte.
+
 - **Jogos arrumados por série e jornada** (pedido de 23/11/2026: os identificadores saem dos cartões e passam a títulos): em todas as listas de jogos aparece primeiro o título da série (só quando a lista mistura séries) e depois «Jornada N» com o dia. O cartão fica só com as equipas e o resultado; mostra a data apenas quando o jogo foi para outro dia e o estado apenas quando não é «Finalizado» (por exemplo «Resultado por confirmar»).
 - **Equipas A e B sempre separadas** (pedido do responsável a 18/11/2026: «nunca as juntes»):
   - Bota de Ouro filtra por **Equipa** (ao lado de Fase e Série), uma opção por equipa: Barroselas «A» e «B» nunca aparecem juntas.

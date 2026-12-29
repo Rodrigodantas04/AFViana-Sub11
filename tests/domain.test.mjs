@@ -268,3 +268,20 @@ test('games sit under series and matchday titles; the cards carry no identifiers
   assert.ok(!single.includes('match-series-title'));
   assert.equal((single.match(/class="match-round-title"/g) ?? []).length, new Set(oneSeries.map(m => m.round)).size);
 });
+
+test('series page: only the calendar before the first game, only results after the last one', () => {
+  const page = change => { const d = structuredClone(data); d.matches = d.matches.filter(m => m.groupId === '1a').map(m => ({ ...m, ...change })); return renderView(d, url('/competicoes/teste-sub11/fase-1/serie-a')); };
+  const before = page({ status: 'scheduled', homeGoals: null, awayGoals: null, date: '2099-01-09' });
+  assert.match(before, /Calendário<\/h2>/); assert.doesNotMatch(before, /Resultados da série|Sem jogos para mostrar/); assert.match(before, /Todos os jogos/);
+  const after = page({ status: 'finished', homeGoals: 1, awayGoals: 0 });
+  assert.match(after, /Resultados da série/); assert.doesNotMatch(after, /Calendário<\/h2>|Sem jogos para mostrar/); assert.match(after, /Todos os jogos/);
+});
+
+test('home: between phases it says when the next one starts', () => {
+  assert.match(renderView(data, url('/')), /1\.ª Fase em curso/);
+  const between = structuredClone(data), next = between.phases[1];
+  between.matches = between.matches.filter(m => m.status === 'finished');
+  between.matches.push({ ...between.matches[0], id: 'm-next', phaseId: next.id, groupId: '2a', status: 'scheduled', homeGoals: null, awayGoals: null, date: '2099-01-09' });
+  const home = renderView(between, url('/'));
+  assert.match(home, /2\.ª Fase começa/); assert.doesNotMatch(home, /em curso/);
+});

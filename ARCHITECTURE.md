@@ -15,8 +15,8 @@
 | --- | --- |
 | `1ª Fase - Série 1`, `1.ª Fase - Série 2…6` | Séries A–F (o título diz «SÉRIE 1 (SÉRIE A)»). Classificação em A5:J11, auxiliares M:W, programa de jogos a partir da linha 13 |
 | `Marcadores 1ª Fase` | Tabela automática (A4:D604) e auxiliares G:R, com 3000 linhas de tokens (300 células × 10) |
-| `2ª Fase - Série A…F` | Equipas por preencher em M6:M11. As equipas dos jogos são fórmulas `IF(M6="","",M6)` |
-| `Marcadores 2ª Fase`, `Marcadores Totais` | Mesma lógica: só a 2.ª fase, ou as duas fases (6600 linhas) |
+| `2ª Fase - Série A…D` | Quatro séries de 8 equipas (M6:M13), 56 jogos a partir da linha 16. As equipas dos jogos são fórmulas `IF(M6="","",M6)`. Antes de carregar o programa oficial eram seis folhas A…F de 6 equipas (M6:M11, jogos na linha 14); o importador lê as duas estruturas |
+| `Marcadores 2ª Fase`, `Marcadores Totais` | Mesma lógica: só a 2.ª fase, ou as duas fases (7480 linhas; 6600 na estrutura antiga) |
 
 Programa de jogos: `A` jornada, `B` data (texto dd/mm/aaaa), `C` casa, `D` golos da casa, `F` golos de fora, `G` fora. Na linha seguinte, `C`/`G` têm os marcadores de cada equipa (`Nome (2), Outro, Adversário (PB)`).
 
@@ -53,7 +53,7 @@ A política publica apenas nome (como escrito na ficha), equipa e golos. Não h�
 
 ## 5. Escrita no Excel
 
-`lib/writer.js` aplica quatro operações, todas sobre **células de introdução**: `result` (D/F e marcadores C/G da linha seguinte), `clear` (as mesmas, vazias), `date` (B, texto dd/mm/aaaa) e `teams` (M6:M11 de uma série da 2.ª fase; recusada se a série já tem resultados, se a equipa está noutra série da fase ou desistiu — a ordem define o calendário gerado pelas fórmulas). Para todas:
+`lib/writer.js` aplica estas operações, todas sobre **células de introdução**: `result` (D/F e marcadores C/G da linha seguinte), `clear` (as mesmas, vazias), `date` (B, texto dd/mm/aaaa), `dates` (B de todos os jogos de cada jornada da 2.ª fase, exceto os realizados ou mudados à mão) `program` (ver abaixo) e `teams` (coluna M de uma série da 2.ª fase; recusada se a série já tem resultados, se a equipa está noutra série da fase ou desistiu — a ordem define o calendário gerado pelas fórmulas). Para todas as que só escrevem em células de introdução:
 
 1. Valida o pedido: inteiros 0–99, nomes só com letras, espaço, apóstrofo, hífen ou ponto (sem `=+@`, vírgulas, parênteses ou dígitos), soma dos marcadores ≤ resultado, ≤10 tokens, e o Excel tem de conseguir ler a descrição sem a partir.
 2. Escreve quatro **células de introdução**: `D`/`F` da linha do jogo e `C`/`G` da linha de marcadores (como inline string). Recusa escrever por cima de uma fórmula.
@@ -62,6 +62,8 @@ A política publica apenas nome (como escrito na ficha), equipa e golos. Não h�
 5. Relê o próprio resultado e exige: zero divergências entre as caches e as fórmulas, o jogo com os valores pedidos e nenhum outro jogo alterado.
 
 Recalcular no servidor evita que o Drive, o Excel e o site mostrem números diferentes até alguém abrir o ficheiro. Não se usa a Sheets API, porque o ficheiro não é uma Google Sheet, nem se converte o ficheiro, para não mudar o ID, as permissões e o histórico.
+
+**Programa da 2.ª fase** (`lib/phase2-program.js`, dados em `config/phase2-program.json`): a única operação que muda a estrutura do livro. Refaz as folhas da 2.ª fase e as duas tabelas de marcadores que as leem, com as mesmas fórmulas e estilos, retira as séries que deixam de existir e a `calcChain` (o Excel volta a criá-la ao abrir). As folhas da 1.ª fase ficam byte a byte. Antes de gravar, relê o ficheiro e confirma que a 1.ª fase é igual e que os 224 jogos são os do programa. Recusa se já houver resultados na 2.ª fase.
 
 ## 6. Servidor
 

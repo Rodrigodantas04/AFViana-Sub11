@@ -10,7 +10,7 @@ MINHO11 é uma plataforma independente para acompanhar o futebol de formação d
 
 ## O produto
 
-- **Duas fases.** Séries A–F da 1.ª fase em curso. A 2.ª fase aparece como «por definir» até as equipas serem indicadas no Excel. Placeholders `0` nunca viram clubes nem jogos.
+- **Duas fases.** Séries A–F na 1.ª fase; quatro séries de oito equipas (A–D) na 2.ª fase, a partir de 9/01/2027. A 2.ª fase aparece como «por definir» até o programa oficial ser carregado no painel. Placeholders `0` nunca viram clubes nem jogos.
 - **Classificações** calculadas com as mesmas regras das fórmulas do Excel: pontos, diferença de golos, golos marcados e, por fim, a ordem de inscrição na folha.
 - **Centro de jogo** com os marcadores de cada lado, autogolos (a favor da equipa, sem crédito individual) e golos ainda por identificar.
 - **Bota de Ouro** da 1.ª fase, da 2.ª fase e acumulada, sem contar golos duas vezes, com posições partilhadas em caso de empate, filtros por fase e série e pesquisa sem acentos.

@@ -12,9 +12,9 @@
 | --- | --- | --- |
 | 1–6 | `1ª Fase - Série 1`, `1.ª Fase - Série 2…6` | Nomes inconsistentes (`1ª` / `1.ª`). Letra da série no título A2. Séries de 6 equipas têm jogos nas linhas 14–72 e as de 5 equipas nas linhas 14–52 |
 | 7 | `Marcadores 1ª Fase` | 300 células × 10 nomes → 3000 linhas auxiliares; ranking em 600 linhas |
-| 8–13 | `2ª Fase - Série A…F` | M6:M11 por preencher. Jogos com fórmulas `IF(Mx="","",Mx)` e sem datas |
-| 14 | `Marcadores 2ª Fase` | 360 células × 10 |
-| 15 | `Marcadores Totais` | 660 células × 10 (1.ª e 2.ª fase) |
+| 8–11 | `2ª Fase - Série A…D` | Depois de carregar o programa oficial: 8 equipas em M6:M13, 56 jogos nas linhas 16–126, com datas. Antes: seis folhas A…F com M6:M11 por preencher |
+| 12 | `Marcadores 2ª Fase` | 448 células × 10 (antes 360) |
+| 13 | `Marcadores Totais` | 748 células × 10 (antes 660) |
 
 Introduzido por pessoas: M6:M11 (equipas, 1.ª fase e 2.ª fase), A/B/C/G das linhas de jogo (1.ª fase), D/F (golos) e C/G das linhas de marcadores. Todo o resto é calculado.
 

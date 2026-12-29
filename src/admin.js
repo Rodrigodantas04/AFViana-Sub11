@@ -500,8 +500,8 @@ function renderPhase2() {
     const card = document.createElement('form'); card.className = 'card phase2-card'; card.dataset.group = g.id;
     card.innerHTML = `<h3>Série ${g.letter}${g.defined ? '' : ' <small>por definir</small>'}</h3><ol class="slots"></ol><p class="muted small slot-note"></p><button type="submit" class="primary">Gravar equipas</button><p class="message" role="status"></p>`;
     const slots = card.querySelector('.slots');
-    const current = [...g.teamIds]; while (current.length < 6) current.push('');
-    current.forEach((teamId, i) => {
+    // Real positions, with the empty ones in place: the position decides the games.
+    g.slots.forEach((teamId, i) => {
       const li = document.createElement('li'), select = document.createElement('select');
       select.name = `slot-${i}`; select.setAttribute('aria-label', `Série ${g.letter}, posição ${i + 1}`);
       select.append(option('', '— vazio —', !teamId), ...candidates.filter(t => !used.has(t.id) || used.get(t.id) === g.id).map(t => option(t.id, t.name, t.id === teamId)));
@@ -512,7 +512,42 @@ function renderPhase2() {
     card.querySelector('button').disabled = locked || !d.writable;
     return card;
   }));
+  renderPhase2Dates();
+  // Until the official programme is in the Excel, the old empty series would only confuse.
+  const program = d.phase2Program;
+  $('#phase2-program').hidden = !program; $('#phase2-edit').hidden = Boolean(program);
+  if (program) $('#phase2-program-text').textContent = programText(program);
+  $('#load-program').disabled = !d.writable;
 }
+const programText = p => `${p.groups} séries de ${p.teams} equipas, ${p.rounds} jornadas e ${p.games} jogos, de ${dateText(p.first)} a ${dateText(p.last)}. As equipas, os jogos e as datas entram todos de uma vez.`;
+$('#load-program').addEventListener('click', async () => {
+  const message = $('#phase2-program .message');
+  const ok = await confirmDialog('Carregar o programa oficial?', 'O Excel fica com as séries da 2.ª fase preenchidas e os jogos aparecem no site. A 1.ª fase não muda e fica guardada uma cópia do Excel atual.', 'Carregar programa');
+  if (!ok) return;
+  message.textContent = 'A preparar o Excel. Pode demorar alguns segundos…';
+  const result = await operation('phases/fase-2/program', 'PUT', {}, { button: $('#load-program'), busy: 'A carregar…' });
+  if (result) { message.textContent = result.ok ? '' : result.message; if (result.ok) announcer.textContent = result.message; }
+});
+function renderPhase2Dates() {
+  const d = state.data, form = $('#phase2-dates');
+  $('#phase2-dates-list').replaceChildren(...Object.entries(d.phase2Dates).map(([round, date]) => {
+    const field = document.createElement('div'); field.className = 'field';
+    field.innerHTML = `<label for="round-date-${round}">Jornada ${round}</label><input type="date" id="round-date-${round}" min="2026-08-01" max="2027-07-31">`;
+    const input = field.querySelector('input'); input.dataset.round = round; input.value = date ?? ''; input.disabled = !d.writable;
+    return field;
+  }));
+  form.querySelector('button').disabled = !d.writable;
+}
+$('#phase2-dates').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target, message = form.querySelector('.message');
+  const changed = [...form.querySelectorAll('input')].filter(i => i.value && i.value !== (state.data.phase2Dates[i.dataset.round] ?? ''));
+  if (!changed.length) { message.textContent = 'Não mudaste nenhuma data.'; return; }
+  const ok = await confirmDialog('Gravar as datas da 2.ª fase?', `${changed.map(i => `J${i.dataset.round}: ${dateText(i.value)}`).join(' · ')}. Vale para todas as séries.`, 'Gravar datas');
+  if (!ok) return;
+  const result = await operation('phases/fase-2/dates', 'PUT', { dates: Object.fromEntries(changed.map(i => [i.dataset.round, i.value])) }, { button: form.querySelector('button') });
+  if (result) message.textContent = result.ok ? 'Datas gravadas ✓' : result.message;
+});
 $('#phase2-groups').addEventListener('submit', async event => {
   event.preventDefault();
   const card = event.target, groupId = card.dataset.group, message = card.querySelector('.message');
@@ -634,7 +669,7 @@ $('#name-suggestions').addEventListener('click', event => {
 });
 
 // --- history ------------------------------------------------------------------------
-const LABELS = { rename: 'Nomes juntados', result: 'Resultado', clear: 'Resultado apagado', date: 'Data', teams: 'Equipas da 2.ª fase', hide: 'Nome ocultado', show: 'Nome visível' };
+const LABELS = { rename: 'Nomes juntados', result: 'Resultado', clear: 'Resultado apagado', date: 'Data', dates: 'Datas da 2.ª fase', program: 'Programa da 2.ª fase', teams: 'Equipas da 2.ª fase', hide: 'Nome ocultado', show: 'Nome visível' };
 function renderHistory() {
   const d = state.data, list = $('#history-list');
   const when = iso => new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(new Date(iso));
@@ -646,6 +681,8 @@ function renderHistory() {
     if (m) detail = `${teamName(m.homeId)} – ${teamName(m.awayId)} · ${h.type === 'date' ? `${dateText(h.before?.date)} → ${dateText(h.after?.date)}` : `${score(h.before)} → ${score(h.after)}`}`;
     else if (h.scorerId) { const sc = d.scorers.find(x => x.id === h.scorerId); detail = sc ? `${sc.name} · ${teamName(sc.teamId)}` : 'registo sem golos atuais'; }
     else if (h.type === 'rename') detail = `${teamName(h.teamId)}: ${(h.before ?? []).join(' + ')} → ${h.after}`;
+    else if (h.type === 'program') detail = `${h.after?.groups} séries, ${h.after?.games} jogos`;
+    else if (h.type === 'dates') detail = Object.entries(h.after ?? {}).map(([round, date]) => `J${round}: ${dateText(date)}`).join(' · ');
     else if (h.groupId) detail = `Série ${groupOf(h.groupId)?.letter}: ${(h.after ?? []).map(teamName).join(', ')}`;
     li.innerHTML = '<time></time><strong></strong><span></span>';
     li.querySelector('time').textContent = when(h.savedAt);

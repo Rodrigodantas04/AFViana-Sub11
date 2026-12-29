@@ -103,7 +103,7 @@ test('description stays readable by the sheet (10 names max)', () => {
   assert.throws(() => scorerDescription(Array.from({ length: 11 }, (_, i) => ({ name: `Nome ${String.fromCharCode(65 + i)}`, goals: 1, ownGoal: false }))), /10 marcadores/);
 });
 
-import { applyChange } from '../lib/writer.js';
+import { applyChange, roundDates } from '../lib/writer.js';
 import { crestPaths } from '../lib/projection.js';
 const op = (b, extra) => applyChange(b, fixtureConfig, { revision: importCompetition(b, fixtureConfig, { today }).data.sourceHash, operationId: crypto.randomUUID(), ...extra }, { today });
 
@@ -154,4 +154,85 @@ test('writer: rename joins spellings of one child in every game of that team onl
   assert.equal(importCompetition(r.bytes, fixtureConfig, { today }).context.drift, 0);
   assert.throws(() => op(r.bytes, { type: 'rename', teamId: norte.id, from: ['Ninguém Aqui'], to: 'X Y' }), /Não encontrei/);
   assert.throws(() => op(r.bytes, { type: 'rename', teamId: norte.id, from: ['Ana Lima'], to: 'Ana (2)' }), /só pode ter letras/);
+});
+
+test('writer: one date per 2.ª fase matchday; games played or moved by hand keep theirs, folga position kept', () => {
+  const ids = data.groups.find(g => g.id === '1a').teamIds;
+  const read = b => importCompetition(b, fixtureConfig, { today });
+  const rounds = Object.keys(roundDates(read(bytes).context));
+  assert.ok(rounds.length && Object.values(roundDates(read(bytes).context)).every(d => d === null));
+  // Dates can come before the teams.
+  const dated = op(bytes, { type: 'dates', phaseId: 'fase-2', dates: { 1: '2027-01-09', 2: '2027-01-16' } });
+  assert.equal(roundDates(read(dated.bytes).context)[1], '2027-01-09');
+  assert.equal(dated.data.matches.length, data.matches.length);
+  const slots = [ids[0], ids[1], '', ids[2], '', ''];
+  const teams = op(dated.bytes, { type: 'teams', groupId: '2a', teams: slots });
+  assert.deepEqual(read(teams.bytes).context.series['2a'].slotIds, slots);
+  const games = teams.data.matches.filter(m => m.groupId === '2a');
+  assert.ok(games.filter(m => m.round === 1).every(m => m.date === '2027-01-09'));
+  const first = games.find(m => m.round <= 2), usual = first.round === 1 ? '2027-01-09' : '2027-01-16';
+  const moved = op(teams.bytes, { type: 'date', matchId: first.id, date: '2027-02-28' });
+  const again = op(moved.bytes, { type: 'dates', phaseId: 'fase-2', dates: { [first.round]: '2027-01-23' } });
+  assert.equal(again.data.matches.find(m => m.id === first.id).date, '2027-02-28', 'moved by hand');
+  assert.equal(roundDates(read(again.bytes).context)[first.round], '2027-01-23');
+  const played = op(teams.bytes, { type: 'result', matchId: first.id, homeGoals: 1, awayGoals: 0, scorers: { home: [], away: [] } });
+  const late = op(played.bytes, { type: 'dates', phaseId: 'fase-2', dates: { [first.round]: '2027-01-30' } });
+  assert.equal(late.data.matches.find(m => m.id === first.id).date, usual, 'already played');
+  assert.deepEqual(late.data.matches.filter(m => m.phaseId === 'fase-1'), data.matches.filter(m => m.phaseId === 'fase-1'));
+  assert.equal(read(late.bytes).context.drift, 0);
+  assert.throws(() => op(dated.bytes, { type: 'dates', phaseId: 'fase-2', dates: { 1: '2027-01-09' } }), /já estão assim/);
+  assert.throws(() => op(bytes, { type: 'dates', phaseId: 'fase-1', dates: { 1: '2027-01-09' } }), /Só a 2.ª fase/);
+  assert.throws(() => op(bytes, { type: 'dates', phaseId: 'fase-2', dates: { 1: '2027-02-30' } }), /inválida/);
+  assert.throws(() => op(bytes, { type: 'dates', phaseId: 'fase-2', dates: { 99: '2027-01-09' } }), /não existe/);
+});
+
+import { readFileSync } from 'node:fs';
+import { programGames, programSummary } from '../lib/phase2-program.js';
+const official = JSON.parse(readFileSync(new URL('../config/phase2-program.json', import.meta.url)));
+
+test('official 2.ª fase programme: 4 series of 8, every pair once at each home, known teams', () => {
+  const known = new Map(JSON.parse(readFileSync(new URL('../data/public/competition.json', import.meta.url))).teams.map(t => [t.id, t]));
+  const teams = Object.values(official.groups).flat();
+  assert.deepEqual(Object.values(official.groups).map(g => g.length), [8, 8, 8, 8]);
+  assert.equal(new Set(teams).size, 32);
+  assert.ok(teams.every(id => known.has(id) && !known.get(id).withdrawn));
+  assert.equal(official.rounds.length, 14);
+  for (const r of official.rounds) assert.deepEqual(r.games.flat().sort(), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(new Set(official.rounds.flatMap(r => r.games.map(String))).size, 56);
+  const dates = official.rounds.map(r => r.date);
+  assert.deepEqual(dates, [...dates].sort());
+  assert.equal(programGames(official).length, 224);
+});
+
+test('writer: loading the programme rebuilds the 2.ª fase sheets, keeps the 1.ª fase and every later operation works', () => {
+  const source = buildFixtureWorkbook({ sixTeams: true }), before = importCompetition(source, fixtureConfig, { today });
+  const active = before.data.teams.filter(t => !t.withdrawn).map(t => t.id);
+  const program = { ...official, groups: Object.fromEntries([...'ABCD'].map((l, i) => [l, active.slice(i * 8, i * 8 + 8)])) };
+  const run = (b, extra) => applyChange(b, fixtureConfig, { revision: importCompetition(b, fixtureConfig, { today }).data.sourceHash, operationId: crypto.randomUUID(), ...extra }, { today, program });
+  assert.equal(programSummary(before.data, before.context, program).games, 224);
+  const loaded = run(source, { type: 'program', phaseId: 'fase-2' }), after = importCompetition(loaded.bytes, fixtureConfig, { today });
+  assert.equal(after.context.drift, 0);
+  assert.equal(programSummary(after.data, after.context, program), null);
+  assert.deepEqual(after.data.groups.filter(g => g.phaseId === 'fase-2').map(g => [g.letter, g.teamIds]), Object.entries(program.groups));
+  const flat = g => [g.letter ?? g.groupId[1].toUpperCase(), g.round, g.date, g.homeId, g.awayId].join('|');
+  assert.deepEqual(after.data.matches.filter(m => m.phaseId === 'fase-2').map(flat).sort(), programGames(program).map(flat).sort());
+  assert.deepEqual(after.data.matches.filter(m => m.phaseId === 'fase-1'), before.data.matches);
+  assert.deepEqual(after.data.scorers.total, before.data.scorers.total);
+  const old = unzipSync(source), fresh = unzipSync(loaded.bytes);
+  for (let i = 1; i <= 7; i++) assert.equal(strFromU8(fresh[`xl/worksheets/sheet${i}.xml`]), strFromU8(old[`xl/worksheets/sheet${i}.xml`]), 'sheets of the 1.ª fase untouched');
+  assert.ok(!strFromU8(fresh['xl/workbook.xml']).includes('Série E') && !fresh['xl/worksheets/sheet12.xml']);
+  // Last game of the last series: result and scorers reach the standings and both scorer tables.
+  const game = after.data.matches.filter(m => m.groupId === '2d').at(-1);
+  const played = run(loaded.bytes, { type: 'result', matchId: game.id, homeGoals: 2, awayGoals: 0, scorers: { home: [{ name: 'Nova Pessoa', goals: 2, ownGoal: false }], away: [] } });
+  assert.equal(played.data.groups.find(g => g.id === '2d').standings[0].teamId, game.homeId);
+  assert.equal(played.data.scorers['fase-2'][0].goals, 2);
+  assert.ok(played.data.scorers.total.some(s => s.name === 'Nova Pessoa' && s.goals === 2));
+  assert.throws(() => run(loaded.bytes, { type: 'program', phaseId: 'fase-2' }), /já está carregado/);
+  assert.throws(() => run(loaded.bytes, { type: 'teams', groupId: '2a', teams: ['', '', '', '', '', ''] }), /posições diferente/);
+  const missing = { ...program, groups: { ...program.groups, A: ['nao-existe', ...program.groups.A.slice(1)] } };
+  assert.throws(() => applyChange(source, fixtureConfig, { type: 'program', phaseId: 'fase-2', revision: before.data.sourceHash, operationId: crypto.randomUUID() }, { today, program: missing }), /não encontrada/);
+  // Never over existing results.
+  const typed = run(source, { type: 'teams', groupId: '2a', teams: [...active.slice(0, 3), '', '', ''] });
+  const early = run(typed.bytes, { type: 'result', matchId: typed.data.matches.find(m => m.groupId === '2a').id, homeGoals: 1, awayGoals: 0, scorers: { home: [], away: [] } });
+  assert.throws(() => run(early.bytes, { type: 'program', phaseId: 'fase-2' }), /já tem resultados/);
 });
