@@ -1,24 +1,25 @@
-import { normalize, teamById, clubById, groupById, phaseById, teamClubPath, groupPath, competitionPath, groupLabel, teamGroups, definedGroups, currentPhase, rankScorers, scorersFor, scorerScopes, recentMatches, upcomingMatches, groupStatistics, filterMatches, teamStanding, teamAnalysis, groupAverages, dateLabel, statusLabels, matchStatus, todayLisbon, teamFixtures, daysUntil, pointsRace } from './domain.js';
+import { normalize, teamById, clubById, groupById, phaseById, teamClubPath, groupPath, competitionPath, groupLabel, teamGroups, definedGroups, currentPhase, livePhase, phasesLiveFirst, rankScorers, scorersFor, scorerScopes, recentMatches, upcomingMatches, groupStatistics, filterMatches, teamStanding, teamAnalysis, groupAverages, dateLabel, statusLabels, matchStatus, todayLisbon, teamFixtures, daysUntil, pointsRace } from './domain.js';
 import { prefs, esc, icon, badge, teamBadge, clubBadge, compareBars, brand, heading, pageHeading, textLink, matchGrid, standings, groupTabs, phaseTabs, notes, metric, scorerRows, privateScorers, emptyState, statusPill, pendingGroup, groupShort, barChart, lineChart, raceChart, radarChart } from './components.js';
 
 /** Per-visitor preferences, set by the browser (app.js). The static build renders without them. */
 export { prefs };
 import { installHelp } from './install.js';
 
-/** "1.ª Fase em curso", or, between phases, when the next one starts. */
+const firstDate = (data, test) => data.matches.filter(m => m.status === 'scheduled' && m.date && test(m)).map(m => m.date).sort()[0];
+const started = (data, phaseId) => data.matches.some(m => m.phaseId === phaseId && m.status === 'finished');
+/** "2.ª Fase começa 9/01" before its first game, then "em curso" and "terminada". */
 const phaseNow = (data, phase) => {
-  const waiting = id => data.matches.filter(m => m.phaseId === id && m.status === 'scheduled');
-  const next = data.phases[data.phases.indexOf(phase) + 1], first = next && !waiting(phase.id).length && waiting(next.id).map(m => m.date).filter(Boolean).sort()[0];
-  return first ? `${next.name} começa ${dateLabel(first).toLowerCase()}` : `${phase.name} em curso`;
+  const first = started(data, phase.id) ? null : firstDate(data, m => m.phaseId === phase.id);
+  return first ? `${phase.name} começa ${dateLabel(first).toLowerCase()}` : `${phase.name} ${phase.state === 'finished' ? 'terminada' : 'em curso'}`;
 };
 const selected = (a, b) => a === b ? ' selected' : '';
 const number = (value, digits = 1) => value === null || value === undefined || Number.isNaN(value) ? '—' : Number(value).toLocaleString('pt-PT', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 const percent = value => value === null ? '—' : `${Math.round(value * 100)}%`;
 function groupSelect(data, group = '', phaseId = '') {
-  const list = data.groups.filter(g => g.defined && (!phaseId || g.phaseId === phaseId));
+  const list = phasesLiveFirst(data).flatMap(p => data.groups.filter(g => g.defined && g.phaseId === p.id && (!phaseId || g.phaseId === phaseId)));
   return `<label>Série<select name="serie" data-filter><option value="">Todas as séries</option>${list.map(g => `<option value="${g.id}"${selected(g.id, group)}>${esc(groupLabel(data, g.id))}</option>`).join('')}</select></label>`;
 }
-function phaseSelect(data, phase = '', { all = 'Todas as fases', values = data.phases.map(p => [p.id, p.name]) } = {}) {
+function phaseSelect(data, phase = '', { all = 'Todas as fases', values = phasesLiveFirst(data).map(p => [p.id, p.name]) } = {}) {
   return `<label>Fase<select name="fase" data-filter>${all ? `<option value="">${esc(all)}</option>` : ''}${values.map(([id, name]) => `<option value="${id}"${selected(id, phase)}>${esc(name)}</option>`).join('')}</select></label>`;
 }
 /** One option per team: A and B teams of a club are never joined (18/11/2026). */
@@ -39,7 +40,7 @@ function groupCards(data, phaseId) {
   return `<div class="group-grid">${list.map(g => {
     if (!g.defined) return `<div class="group-card group-card-pending"><div class="group-card-top"><span class="eyebrow">Série</span><span class="group-letter">${g.letter}</span></div><p class="muted">Por definir</p></div>`;
     const stats = groupStatistics(data, g.id), leader = teamById(data, g.standings[0].teamId);
-    return `<a class="group-card" href="${groupPath(data, g.id)}"><div class="group-card-top"><span class="eyebrow">${esc(phase.name)} · Série</span><span class="group-letter">${g.letter}</span>${icon('arrow')}</div><p class="muted">${g.teamIds.length} equipas <span class="separator">/</span> ${stats.played} jogos realizados</p><div class="group-leader">${teamBadge(data, leader)}<span><small>1.º classificado</small><strong>${esc(leader.name)}</strong></span><b>${g.standings[0].points}<small>pts</small></b></div></a>`;
+    return `<a class="group-card" href="${groupPath(data, g.id)}"><div class="group-card-top"><span class="eyebrow">${esc(phase.name)} · Série</span><span class="group-letter">${g.letter}</span>${icon('arrow')}</div><p class="muted">${g.teamIds.length} equipas <span class="separator">/</span> ${stats.played} jogos realizados</p><div class="group-leader">${stats.played ? `${teamBadge(data, leader)}<span><small>1.º classificado</small><strong>${esc(leader.name)}</strong></span><b>${g.standings[0].points}<small>pts</small></b>` : `<span><small>Primeira jornada</small><strong>${esc(dateLabel(firstDate(data, m => m.groupId === g.id)))}</strong></span>`}</div></a>`;
   }).join('')}</div>`;
 }
 function pendingPhase(data, phase) {
@@ -72,20 +73,24 @@ export function teamFirst(data, list, count) {
   return [...first, ...list.filter(m => !first.includes(m))].slice(0, count);
 }
 function home(data, url) {
-  const phase = currentPhase(data);
+  const phase = livePhase(data);
   const groups = definedGroups(data, phase.id);
   const group = groups.find(g => g.id === url.searchParams.get('serie')) ?? groups.find(g => prefs.myTeam && g.teamIds.includes(prefs.myTeam)) ?? groups[0];
   const scheduled = teamFirst(data, upcomingMatches(data), 3);
   const n = (value, one, many) => `<span><b>${value}</b> ${value === 1 ? one : many}</span>`;
+  // Before the first game of the phase, what matters is what comes next.
+  const results = `<section class="section">${heading('', 'Últimos resultados', '', textLink('/jogos?estado=finished', 'Todos os resultados'))}${matchGrid(data, teamFirst(data, recentMatches(data), 6))}</section>`;
+  const upcoming = `<section class="section">${heading('', 'Próximos jogos', '', textLink('/jogos?estado=scheduled', 'Ver calendário'))}${scheduled.length ? matchGrid(data, scheduled) : emptyState('Sem próximos jogos confirmados', 'O calendário será atualizado quando houver novas datas.')}</section>`;
+  const nextFirst = scheduled.length && !started(data, phase.id);
   return `<header class="home-head"><div><h1 tabindex="-1">${esc(data.competition.shortName)}</h1><p class="muted">${esc(data.competition.category)} · ${esc(data.competition.region)} · ${esc(phaseNow(data, phase))}</p></div>${textLink(competitionPath(data), 'A competição')}</header>
   <p class="home-numbers" aria-label="A competição em números">${n(data.stats.activeTeams, 'equipa', 'equipas')}${n(data.stats.played, 'jogo', 'jogos')}${n(data.stats.goals, 'golo', 'golos')}${n(groups.length, 'série', 'séries')}</p>${myTeamStrip(data)}
-  <section class="section">${heading('', 'Últimos resultados', '', textLink('/jogos?estado=finished', 'Todos os resultados'))}${matchGrid(data, teamFirst(data, recentMatches(data), 6))}</section>
+  ${nextFirst ? upcoming : results}
   <section class="section home-columns"><div class="panel"><div class="panel-heading"><div><h2>Classificação</h2></div><form action="/" class="inline-form">${groupSelect(data, group?.id, phase.id)}<button type="submit" class="sr-only">Selecionar série</button></form></div>${group ? standings(data, group) : pendingPhase(data, phase)}<div class="panel-bottom">${group ? textLink(groupPath(data, group.id), `Explorar a Série ${group.letter}`) : ''}</div></div><div class="panel scorers-preview"><div class="panel-heading"><div><h2>Bota de Ouro</h2></div>${icon('trophy', 'accent')}</div>${topScorersPreview(data)}<div class="panel-bottom">${textLink('/marcadores', 'Ver marcadores')}</div></div></section>
-  <section class="section">${heading('', 'Próximos jogos', '', textLink('/jogos?estado=scheduled', 'Ver calendário'))}${scheduled.length ? matchGrid(data, scheduled) : emptyState('Sem próximos jogos confirmados', 'O calendário será atualizado quando houver novas datas.')}</section>
+  ${nextFirst ? results : upcoming}
   <section class="section">${heading('', `Séries · ${phase.name}`, '', textLink(competitionPath(data), 'A competição'))}${groupCards(data, phase.id)}</section>`;
 }
 function competition(data) {
-  return `${pageHeading(`${data.competition.category} · ${data.competition.season}`, data.competition.name, `${data.competition.region}. Duas fases: ${data.phases.map(p => `${p.groupIds.length} séries na ${p.name.replace('Fase', 'fase')}`).join(' e ')}.`)}<div class="page-actions"><a class="button" href="/jogos">${icon('calendar')} Calendário e resultados</a><a class="button button-secondary" href="/estatisticas">${icon('chart')} Estatísticas</a></div><div class="metrics">${metric(data.stats.activeTeams, 'Equipas em prova', 'shield')}${metric(data.stats.played, 'Jogos realizados', 'calendar')}${metric(data.stats.goals, 'Golos', 'ball')}${metric(number(data.stats.goals / Math.max(data.stats.played, 1)), 'Golos por jogo', 'chart')}</div>${data.phases.map(p => `<section class="section">${heading(p.state === 'pending' ? 'Por definir' : p.state === 'finished' ? 'Concluída' : 'Em curso', p.name, '', p.state === 'pending' ? '' : textLink(`${competitionPath(data)}/${p.id}`, `Ver ${p.name}`))}${groupCards(data, p.id)}</section>`).join('')}`;
+  return `${pageHeading(`${data.competition.category} · ${data.competition.season}`, data.competition.name, `${data.competition.region}. Duas fases: ${data.phases.map(p => `${p.groupIds.length} séries na ${p.name.replace('Fase', 'fase')}`).join(' e ')}.`)}<div class="page-actions"><a class="button" href="/jogos">${icon('calendar')} Calendário e resultados</a><a class="button button-secondary" href="/estatisticas">${icon('chart')} Estatísticas</a></div><div class="metrics">${metric(data.stats.activeTeams, 'Equipas em prova', 'shield')}${metric(data.stats.played, 'Jogos realizados', 'calendar')}${metric(data.stats.goals, 'Golos', 'ball')}${metric(number(data.stats.goals / Math.max(data.stats.played, 1)), 'Golos por jogo', 'chart')}</div>${phasesLiveFirst(data).map(p => `<section class="section">${heading(p.state === 'pending' ? 'Por definir' : p.state === 'finished' ? 'Concluída' : 'Em curso', p.name, '', p.state === 'pending' ? '' : textLink(`${competitionPath(data)}/${p.id}`, `Ver ${p.name}`))}${groupCards(data, p.id)}</section>`).join('')}`;
 }
 function phaseView(data, phaseId) {
   const phase = phaseById(data, phaseId);
@@ -245,9 +250,9 @@ function myTeamStrip(data) {
   const team = prefs.myTeam ? teamById(data, prefs.myTeam) : null;
   if (!team) return `<a class="my-team-cta" href="/minha-equipa">${icon('shield')}<span><strong>Segue a tua equipa</strong><small>Próximos jogos, marcadores e números da tua equipa, num só sítio.</small></span>${icon('arrow')}</a>`;
   const next = teamFixtures(data, team.id).upcoming[0];
-  const s = [...teamGroups(data, team.id)].reverse().map(g => teamStanding(data, team.id, g.phaseId)).find(x => x?.played);
+  const ranked = [...teamGroups(data, team.id)].reverse().find(g => teamStanding(data, team.id, g.phaseId)?.played), s = ranked && teamStanding(data, team.id, ranked.phaseId);
   const opp = next && teamById(data, next.homeId === team.id ? next.awayId : next.homeId);
-  return `<a class="my-team-cta is-following" href="/minha-equipa">${teamBadge(data, team)}<span><small>A tua equipa${s ? ` · ${s.position}.º lugar, ${s.points} pts` : ''}</small><strong>${esc(team.name)}</strong><small>${next ? `Próximo: ${next.homeId === team.id ? 'em casa' : 'fora'} com ${esc(opp.name)} · ${esc(whenLabel(next.date).toLowerCase())}` : 'Sem próximos jogos marcados'}</small></span>${icon('arrow')}</a>`;
+  return `<a class="my-team-cta is-following" href="/minha-equipa">${teamBadge(data, team)}<span><small>A tua equipa${s ? ` · ${s.position}.º lugar, ${s.points} pts${ranked.phaseId === livePhase(data).id ? '' : ` na ${esc(phaseById(data, ranked.phaseId).name)}`}` : ''}</small><strong>${esc(team.name)}</strong><small>${next ? `Próximo: ${next.homeId === team.id ? 'em casa' : 'fora'} com ${esc(opp.name)} · ${esc(whenLabel(next.date).toLowerCase())}` : 'Sem próximos jogos marcados'}</small></span>${icon('arrow')}</a>`;
 }
 function teamPicker(data, url) {
   const q = url.searchParams.get('q') ?? '';
@@ -453,7 +458,7 @@ function moreSheet() {
   return `<dialog id="more-sheet" class="more-sheet" aria-labelledby="more-title"><div class="sheet-grip" aria-hidden="true"></div><div class="dialog-heading"><h2 id="more-title">Mais</h2><button type="button" class="icon-button" data-more-close aria-label="Fechar">${icon('close')}</button></div><nav class="sheet-links" aria-label="Outras páginas">${links.map(([href, symbol, label, hint]) => `<a href="${href}">${icon(symbol)}<span><strong>${label}</strong><small>${hint}</small></span></a>`).join('')}</nav><button type="button" class="button install-button" data-install hidden>${icon('home')} Instalar a app MINHO11</button><div class="sheet-actions"><button type="button" class="button button-secondary" data-search-open>${icon('search')} Procurar</button><button type="button" class="button button-secondary" data-theme-toggle>${icon('sun')} Mudar tema</button></div></dialog>`;
 }
 export function footer(data) {
-  return `<footer class="site-footer shell"><div>${brand()}<p>O futebol começa aqui.</p><p class="muted small">Plataforma independente · Alto Minho</p></div><nav aria-label="Navegação do rodapé"><a href="/competicoes">A competição</a><a href="/estatisticas">Estatísticas</a><a href="/marcadores">Marcadores</a><a href="/minha-equipa">A minha equipa</a><a href="/comparar">Comparar equipas</a><a href="/privacidade">Privacidade</a><button type="button" class="link-like" data-install hidden>Instalar a app</button></nav><div class="footer-data"><p>${esc(data.competition.shortName)} · ${esc(data.competition.category)}<br>${esc(currentPhase(data).name)} · ${esc(data.competition.season)}</p><p class="sync-status sr-only" id="sync-status" role="status">Dados de ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Lisbon' }).format(new Date(data.importedAt))}</p></div></footer>${moreSheet()}${installHelp('o MINHO11')}<dialog id="search-dialog" aria-labelledby="search-title"><form action="/jogos"><div class="dialog-heading"><h2 id="search-title">Encontra a tua equipa.</h2><button type="button" class="icon-button" data-search-close aria-label="Fechar pesquisa">${icon('close')}</button></div><label>Nome da equipa<input type="search" name="q" placeholder="Ex.: Lanheses" required></label><button class="button" type="submit">Pesquisar ${icon('arrow')}</button></form></dialog>`;
+  return `<footer class="site-footer shell"><div>${brand()}<p>O futebol começa aqui.</p><p class="muted small">Plataforma independente · Alto Minho</p></div><nav aria-label="Navegação do rodapé"><a href="/competicoes">A competição</a><a href="/estatisticas">Estatísticas</a><a href="/marcadores">Marcadores</a><a href="/minha-equipa">A minha equipa</a><a href="/comparar">Comparar equipas</a><a href="/privacidade">Privacidade</a><button type="button" class="link-like" data-install hidden>Instalar a app</button></nav><div class="footer-data"><p>${esc(data.competition.shortName)} · ${esc(data.competition.category)}<br>${esc(livePhase(data).name)} · ${esc(data.competition.season)}</p><p class="sync-status sr-only" id="sync-status" role="status">Dados de ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Lisbon' }).format(new Date(data.importedAt))}</p></div></footer>${moreSheet()}${installHelp('o MINHO11')}<dialog id="search-dialog" aria-labelledby="search-title"><form action="/jogos"><div class="dialog-heading"><h2 id="search-title">Encontra a tua equipa.</h2><button type="button" class="icon-button" data-search-close aria-label="Fechar pesquisa">${icon('close')}</button></div><label>Nome da equipa<input type="search" name="q" placeholder="Ex.: Lanheses" required></label><button class="button" type="submit">Pesquisar ${icon('arrow')}</button></form></dialog>`;
 }
 export function privacyPage(data) {
   return `${pageHeading('', 'Privacidade', 'Como o MINHO11 trata os nomes dos jogadores.')}<div class="panel prose"><p>O MINHO11 mostra apenas o que é necessário para valorizar os golos: o nome tal como aparece na ficha do jogo, a equipa e o número de golos. Não publicamos datas de nascimento, contactos, moradas nem fotografias de crianças sem autorização própria.</p><p>Os nomes só aparecem com os resultados da competição e não são usados para mais nada.</p><p>Um encarregado de educação ou o clube pode pedir a retirada de um nome${data.competition.privacyContact ? ` através de <a href="mailto:${esc(data.competition.privacyContact)}">${esc(data.competition.privacyContact)}</a>` : ' aos responsáveis da plataforma'}. O pedido é aplicado em todo o site (rankings e jogos) sem apagar o resultado da equipa.</p></div>`;

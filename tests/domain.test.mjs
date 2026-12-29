@@ -277,11 +277,25 @@ test('series page: only the calendar before the first game, only results after t
   assert.match(after, /Resultados da série/); assert.doesNotMatch(after, /Calendário<\/h2>|Sem jogos para mostrar/); assert.match(after, /Todos os jogos/);
 });
 
-test('home: between phases it says when the next one starts', () => {
+test('the live phase comes first: home, competition page and phase tabs', () => {
   assert.match(renderView(data, url('/')), /1\.ª Fase em curso/);
-  const between = structuredClone(data), next = between.phases[1];
-  between.matches = between.matches.filter(m => m.status === 'finished');
-  between.matches.push({ ...between.matches[0], id: 'm-next', phaseId: next.id, groupId: '2a', status: 'scheduled', homeGoals: null, awayGoals: null, date: '2099-01-09' });
-  const home = renderView(between, url('/'));
+  const next = structuredClone(data), [one, two] = next.phases;
+  one.state = 'finished'; two.state = 'running';
+  next.matches = next.matches.filter(m => m.status === 'finished');
+  const teamIds = next.groups.find(g => g.id === '1a').teamIds;
+  Object.assign(next.groups.find(g => g.id === '2a'), { defined: true, teamIds, standings: next.groups.find(g => g.id === '1a').standings.map(s => ({ ...s, played: 0, points: 0 })) });
+  next.matches.push({ ...next.matches[0], id: 'm-next', phaseId: two.id, groupId: '2a', homeId: teamIds[0], awayId: teamIds[1], status: 'scheduled', homeGoals: null, awayGoals: null, date: '2099-01-09' });
+  const before = (html, a, b) => assert.ok(html.includes(a) && html.includes(b) && html.indexOf(a) < html.indexOf(b), `${a} antes de ${b}`);
+  const home = renderView(next, url('/'));
   assert.match(home, /2\.ª Fase começa/); assert.doesNotMatch(home, /em curso/);
+  before(home, 'Próximos jogos', 'Últimos resultados'); assert.match(home, /Séries · 2\.ª Fase/);
+  const competition = renderView(next, url('/competicoes/teste-sub11'));
+  before(competition, '/fase-2/serie-a', '/fase-1/serie-a'); assert.match(competition, /Primeira jornada/);
+  before(renderView(next, url('/competicoes/teste-sub11/fase-1')).split('phase-tabs')[1], 'fase-2', 'fase-1');
+  const list = filterMatches(next, {});
+  assert.equal(list[0].id, 'm-next', 'os jogos da fase a decorrer vêm primeiro'); assert.equal(list.length, next.matches.length);
+  before(renderView(next, url('/jogos')), 'value="fase-2"', 'value="fase-1"');
+  // With the first result it is a phase like any other.
+  Object.assign(next.matches.at(-1), { status: 'finished', homeGoals: 1, awayGoals: 0, date: '2027-01-09' });
+  assert.match(renderView(next, url('/')), /2\.ª Fase em curso/);
 });

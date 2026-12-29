@@ -2,6 +2,8 @@
 
 ## Por publicar
 
+- **A fase a decorrer primeiro** (pedido de 29/12/2026: «metes a 2.ª fase em primeiro lugar, porque é a live»): na página inicial, na página da competição, na lista de jogos, nos filtros e nos separadores das fases. As estatísticas e a comparação de equipas passam sozinhas para a fase nova com o primeiro resultado. Enquanto a fase não tem resultados, a página inicial mostra primeiro os próximos jogos e os cartões das séries dizem o dia da primeira jornada, em vez de um «1.º classificado» com 0 pontos.
+- **Dados de arranque atualizados** (29/12/2026, sem nomes): o que o site mostra antes de carregarem os dados ao vivo já tem a 1.ª fase completa e a 2.ª fase.
 - **2.ª fase com o programa oficial** (29/12/2026, PDF da AF Viana do Castelo):
   - A 2.ª fase tem quatro séries de oito equipas e 14 jornadas (224 jogos), e não as seis séries de seis que o Excel trazia preparadas. No painel, o separador «2.ª fase» tem um botão «Carregar programa oficial» que refaz só essas folhas do Excel e preenche equipas, jogos e datas de uma vez. A 1.ª fase não é tocada, fica uma cópia do Excel anterior e a operação é recusada se a 2.ª fase já tiver resultados.
   - «Datas da 2.ª fase»: uma data por jornada, para adiamentos de uma jornada inteira. Os jogos já realizados ou mudados à mão mantêm a sua data.
