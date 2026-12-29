@@ -15,7 +15,10 @@ export const groupLabel = (data, groupId, { short = false } = {}) => {
 /** Groups a team belongs to, phase by phase (a team keeps one identity across phases). */
 export const teamGroups = (data, teamId) => data.groups.filter(g => g.teamIds.includes(teamId));
 export const definedGroups = (data, phaseId) => data.groups.filter(g => g.defined && (!phaseId || g.phaseId === phaseId));
-/** The phase to feature: the latest one that already has results (a 2.ª fase that is defined but not started yet does not hide the 1.ª). */
+/** The phase on now: the first still with games to play, or the last one when everything is over. */
+export const livePhase = data => data.phases.find(p => p.state === 'running') ?? [...data.phases].reverse().find(p => p.state === 'finished') ?? data.phases[0];
+export const phasesLiveFirst = data => [livePhase(data), ...data.phases.filter(p => p !== livePhase(data))];
+/** The phase the statistics are about: the latest one that already has results (one that has not started yet has no numbers to show). */
 export const currentPhase = data => [...data.phases].reverse().find(p => data.matches.some(m => m.phaseId === p.id && m.status === 'finished')) ?? data.phases.find(p => p.state !== 'pending') ?? data.phases[0];
 
 export function todayLisbon(now = new Date()) {
@@ -41,9 +44,9 @@ export function upcomingMatches(data, today = todayLisbon()) {
   return data.matches.filter(m => m.status === 'scheduled' && m.date && m.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.groupId.localeCompare(b.groupId) || a.id.localeCompare(b.id));
 }
 export function filterMatches(data, filters = {}, today = todayLisbon()) {
-  const q = normalize(filters.q);
+  const q = normalize(filters.q), live = livePhase(data)?.id;
   return data.matches.filter(m => (!filters.phase || m.phaseId === filters.phase) && (!filters.group || m.groupId === filters.group) && (!filters.round || m.round === Number(filters.round)) && (!filters.status || matchStatus(m, today) === filters.status) && (!q || normalize(teamById(data, m.homeId)?.name + ' ' + teamById(data, m.awayId)?.name).includes(q)))
-    .sort((a, b) => Number(b.status === 'finished') - Number(a.status === 'finished') || (a.status === 'finished' ? byRecent(a, b) : (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.groupId.localeCompare(b.groupId) || a.id.localeCompare(b.id)));
+    .sort((a, b) => Number(b.phaseId === live) - Number(a.phaseId === live) || Number(b.status === 'finished') - Number(a.status === 'finished') || (a.status === 'finished' ? byRecent(a, b) : (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.groupId.localeCompare(b.groupId) || a.id.localeCompare(b.id)));
 }
 /** Equal totals share the position (1, 2, 2, 4). Ties are listed alphabetically. */
 export function rankScorers(scorers) {

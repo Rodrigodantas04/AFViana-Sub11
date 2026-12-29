@@ -1,4 +1,4 @@
-import { dateLabel, matchStatus, statusLabels, teamById, teamClubPath, groupPath, groupById, phaseById } from './domain.js';
+import { dateLabel, matchStatus, statusLabels, teamById, teamClubPath, groupPath, groupById, phaseById, phasesLiveFirst } from './domain.js';
 /** The visitor's followed team (saved on this phone by app.js); views and components highlight it everywhere. */
 export const prefs = { myTeam: null };
 const isMine = teamId => !!prefs.myTeam && teamId === prefs.myTeam;
@@ -114,7 +114,7 @@ export function groupTabs(data, active) {
   return `<nav class="group-tabs" aria-label="Selecionar série">${data.groups.filter(g => g.phaseId === current?.phaseId).map(g => `<a href="${groupPath(data, g.id)}" ${g.id === active ? 'aria-current="page"' : ''}>Série ${g.letter}</a>`).join('')}</nav>`;
 }
 export function phaseTabs(data, activePhase, hrefFor) {
-  return `<nav class="group-tabs phase-tabs" aria-label="Selecionar fase">${data.phases.map(p => `<a href="${esc(hrefFor(p))}" ${p.id === activePhase ? 'aria-current="page"' : ''}>${esc(p.name)}${p.state === 'pending' ? ' <small>por definir</small>' : ''}</a>`).join('')}</nav>`;
+  return `<nav class="group-tabs phase-tabs" aria-label="Selecionar fase">${phasesLiveFirst(data).map(p => `<a href="${esc(hrefFor(p))}" ${p.id === activePhase ? 'aria-current="page"' : ''}>${esc(p.name)}${p.state === 'pending' ? ' <small>por definir</small>' : ''}</a>`).join('')}</nav>`;
 }
 export function notes(group) {
   return group.notes.map(note => `<p class="notice">${icon('shield')}<span>${esc(note)}</span></p>`).join('');
