@@ -2407,6 +2407,14 @@
   .my-compare { display:grid; gap:1.5rem; padding:clamp(1rem, .75rem + 1.5vw, 1.75rem); container-type:inline-size }
   .rival-chips { display:flex; gap:.5rem; overflow-x:auto; padding-bottom:.35rem; align-items:center; scrollbar-width:thin; scroll-snap-type:x proximity }
   .rival-chips > span { flex:none }
+  /* Labels to switch phase, at the right of a section title. */
+  .phase-chips { display:flex; flex:none; gap:.25rem; padding:.25rem; border:1px solid var(--line); border-radius:99px; background:var(--surface) }
+  .phase-chips a { display:inline-flex; align-items:center; min-height:2.25rem; padding:.25rem .9rem; border-radius:99px; color:var(--muted); text-decoration:none; font-size:.875rem; font-weight:650; white-space:nowrap }
+  .phase-chips a[aria-current=true] { background:var(--accent); color:var(--accent-ink) }
+  @media (max-width: 47.99rem) {
+    .section-heading:has(.phase-chips), .panel-heading:has(.phase-chips) { flex-wrap:wrap; align-items:center }
+    .phase-chips { width:100% } .phase-chips a { flex:1; justify-content:center; min-height:2.5rem; padding-inline:.5rem }
+  }
   .rival-chips a { flex:none; display:inline-flex; align-items:center; gap:.45rem; padding:.35rem .8rem .35rem .4rem; border:1px solid var(--line); border-radius:99px; color:inherit; text-decoration:none; font-size:.875rem; font-weight:600; white-space:nowrap; scroll-snap-align:start; min-height:2.75rem }
   .rival-chips a .badge { width:1.9rem; height:1.9rem; font-size:.6rem }
   .rival-chips a[aria-current=true] { border-color:var(--rival); background:color-mix(in srgb, var(--rival) 16%, transparent); box-shadow:inset 0 0 0 1px var(--rival) }

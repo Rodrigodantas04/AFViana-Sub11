@@ -299,3 +299,29 @@ test('the live phase comes first: home, competition page and phase tabs', () => 
   Object.assign(next.matches.at(-1), { status: 'finished', homeGoals: 1, awayGoals: 0, date: '2027-01-09' });
   assert.match(renderView(next, url('/')), /2\.ª Fase em curso/);
 });
+
+test('my team: phase labels, the live phase open by default, scorers also added up', () => {
+  const next = structuredClone(data), [one, two] = next.phases, first = next.groups.find(g => g.id === '1a'), [me, rival] = first.teamIds;
+  one.state = 'finished'; two.state = 'running';
+  next.matches = next.matches.filter(m => m.status === 'finished');
+  const second = next.groups.find(g => g.id === '2a');
+  Object.assign(second, { defined: true, teamIds: first.teamIds, standings: first.standings.map(s => ({ ...s, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, points: 0 })) });
+  next.matches.push({ ...next.matches[0], id: 'm-next', phaseId: two.id, groupId: '2a', homeId: me, awayId: rival, status: 'scheduled', homeGoals: null, awayGoals: null, date: '2099-01-09' });
+  const page = query => renderView(next, url(`/minha-equipa?equipa=${me}${query}`));
+  const chosen = (html, label) => html.split(`aria-label="${label}"`)[1].split('</nav>')[0].match(/aria-current="true">([^<]+)</)[1];
+  const labels = ['Fase da comparação', 'Fase dos marcadores', 'Fase dos números', 'Fase da classificação'];
+  const open = page('');
+  for (const l of labels) assert.equal(chosen(open, l), '2.ª Fase', l);
+  assert.match(open, /A 2\.ª Fase começa/); assert.doesNotMatch(open, /Corrida aos pontos/);
+  const old = page('&fase=fase-1');
+  for (const l of labels) assert.equal(chosen(old, l), '1.ª Fase', l);
+  assert.match(old, /Corrida aos pontos/); assert.doesNotMatch(old, /A 2\.ª Fase começa/);
+  assert.ok(old.includes(`fase=fase-1&vs=${rival}`), 'escolher outra equipa mantém a fase');
+  const all = page('&fase=fase-1&golos=total');
+  assert.equal(chosen(all, 'Fase dos marcadores'), 'Acumulado'); assert.equal(chosen(all, 'Fase da comparação'), '1.ª Fase');
+  assert.match(all, /Acumulado das duas fases/);
+  const duel = renderView(next, url(`/comparar?a=${me}&b=${rival}`));
+  assert.match(duel, /A 2\.ª Fase começa/); assert.match(duel, /Quando se encontram</); assert.doesNotMatch(duel, /—%|0 pts/);
+  // One phase only: nothing to switch.
+  assert.doesNotMatch(renderView(data, url(`/minha-equipa?equipa=${me}`)), /Fase da comparação/);
+});

@@ -102,8 +102,14 @@ document.addEventListener('click', event => {
   if (url.origin !== location.origin || url.hash || !data) return;
   event.preventDefault();
   const keep = link.hasAttribute('data-keep-scroll');
-  navigate(url, { filters: keep });
-  if (keep) main.querySelector('[data-keep-scroll][aria-current="true"]')?.focus({ preventScroll: true });
+  if (!keep) { navigate(url); return; }
+  // Labels change the page in place: the one that was tapped stays under the finger, even if the page above grew or shrank.
+  const label = link.closest('nav')?.getAttribute('aria-label'), top = link.getBoundingClientRect().top;
+  navigate(url, { filters: true });
+  const chosen = [...main.querySelectorAll('nav')].find(nav => nav.getAttribute('aria-label') === label)?.querySelector('[aria-current="true"]');
+  if (!chosen) return;
+  chosen.focus({ preventScroll: true });
+  scrollBy({ top: chosen.getBoundingClientRect().top - top, behavior: 'instant' });
 });
 document.addEventListener('submit', event => {
   const form = event.target;
