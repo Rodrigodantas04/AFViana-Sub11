@@ -174,7 +174,7 @@ function teamAnalysisSection(data, team, group, { showScorers = true, showPoints
     <dl class="team-stat-grid">${[['Aproveitamento', percent(a.efficiency)], ['Golos/jogo', number(a.all.goalsFor / a.all.played)], ['Sofridos/jogo', number(a.all.goalsAgainst / a.all.played)], ['Sem sofrer', a.cleanSheets], ['Sem marcar', a.blanks], ['Decididos por ≤1 golo', a.closest]].map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <div class="${showPoints ? 'two-columns analysis-charts' : 'analysis-single'}"><div>${barChart({ title: 'Golos marcados e sofridos por jogo', rows, keys: [{ key: 'gf', label: 'Marcados', cls: 'bar-for' }, { key: 'ga', label: 'Sofridos', cls: 'bar-against' }] })}</div>${showPoints ? `<div>${lineChart({ title: 'Pontos acumulados', label: 'pontos', points: a.timeline.map(t => ({ label: `Jornada ${t.round}`, short: `J${t.round}`, value: t.points, detail: `<small class="tip-game">${t.result} ${t.gf}–${t.ga} frente a ${esc(teamById(data, t.opponentId).name)}</small>` })) })}</div>` : ''}</div>
     <div class="two-columns"><div class="table-scroll"><table class="split-table"><caption>Casa e fora</caption><thead><tr><th scope="col"></th><th scope="col">J</th><th scope="col">V-E-D</th><th scope="col">GM</th><th scope="col">GS</th><th scope="col">GM/J</th><th scope="col">Pts/J</th></tr></thead><tbody>${splitRow('Casa', a.home)}${splitRow('Fora', a.away)}${splitRow('Total', a.all)}</tbody></table></div>
-    <div class="compare"><h3>Comparação com a Série ${group.letter}</h3>${compareBars({ label: 'Golos marcados por jogo', a: per(a.all.goalsFor, a.all.played), b: avg.goalsForPerGame, bLabel: 'Média da série' })}${compareBars({ label: 'Golos sofridos por jogo', a: per(a.all.goalsAgainst, a.all.played), b: avg.goalsAgainstPerGame, bLabel: 'Média da série', lowerIsBetter: true })}${compareBars({ label: 'Pontos por jogo', a: per(a.all.points, a.all.played), b: avg.pointsPerGame, bLabel: 'Média da série' })}<a class="text-link compare-link" href="/comparar?a=${team.id}">Comparar com outra equipa ${icon('arrow')}</a>${a.biggestWin ? `<p class="muted small">Maior vitória: ${a.biggestWin.gf}–${a.biggestWin.ga} frente a ${esc(teamById(data, a.biggestWin.opponentId).name)} (J${a.biggestWin.match.round}).</p>` : ''}</div></div>
+    <div class="compare"><h3>Comparação com a Série ${group.letter}</h3>${compareBars({ label: 'Golos marcados por jogo', a: per(a.all.goalsFor, a.all.played), b: avg.goalsForPerGame, bLabel: 'Média da série' })}${compareBars({ label: 'Golos sofridos por jogo', a: per(a.all.goalsAgainst, a.all.played), b: avg.goalsAgainstPerGame, bLabel: 'Média da série', lowerIsBetter: true })}${compareBars({ label: 'Pontos por jogo', a: per(a.all.points, a.all.played), b: avg.pointsPerGame, bLabel: 'Média da série' })}<a class="text-link compare-link" href="/comparar?fase=${group.phaseId}&a=${team.id}">Comparar com outra equipa ${icon('arrow')}</a>${a.biggestWin ? `<p class="muted small">Maior vitória: ${a.biggestWin.gf}–${a.biggestWin.ga} frente a ${esc(teamById(data, a.biggestWin.opponentId).name)} (J${a.biggestWin.match.round}).</p>` : ''}</div></div>
     ${showScorers ? `<div class="team-scorers"><h3>Quem marcou</h3>${scorers.length ? `<ol class="scorer-list compact">${scorerRows(data, scorers)}</ol>` : `<p class="muted">${data.publication.scorerNames === 'public' ? 'Sem marcadores identificados nesta fase.' : 'Nomes disponíveis nos dados ao vivo.'}</p>`}</div>` : ''}
   </div>`;
 }
@@ -201,7 +201,7 @@ function statistics(data) {
   }).join('')}</div></div><div class="panel"><div class="panel-heading"><h2>Os ataques em destaque</h2></div>${teamGoalRanking(data)}</div></section><section class="section">${heading('Redes cheias', 'Os jogos com mais golos')}${matchGrid(data, biggest)}</section>`;
 }
 function compareTeams(data, url) {
-  const phaseId = data.phases.some(p => p.id === url.searchParams.get('fase')) ? url.searchParams.get('fase') : currentPhase(data).id;
+  const phaseId = data.phases.some(p => p.id === url.searchParams.get('fase')) ? url.searchParams.get('fase') : livePhase(data).id;
   const groups = definedGroups(data, phaseId);
   const inPhase = new Set(groups.flatMap(g => g.teamIds));
   const pick = key => { const id = url.searchParams.get(key); return id && inPhase.has(id) ? teamById(data, id) : null; };
@@ -214,14 +214,14 @@ function compareTeams(data, url) {
   const gA = groups.find(g => g.teamIds.includes(teamA.id)), gB = groups.find(g => g.teamIds.includes(teamB.id));
   const sA = teamStanding(data, teamA.id, phaseId), sB = teamStanding(data, teamB.id, phaseId);
   const per = (n, d) => d ? n / d : null;
-  const side = (team, g, s, an, cls) => `<a class="versus-team ${cls}" href="${teamClubPath(data, team.id)}">${teamBadge(data, team, true)}<h2>${esc(team.name)}</h2><p class="muted">Série ${g.letter} · ${s.position}.º · ${s.points} pts</p><div class="form-strip">${an.form.map(r => `<span class="form-chip form-${r}">${r}</span>`).join('') || '<span class="muted small">sem jogos</span>'}</div></a>`;
+  const side = (team, g, s, an, cls) => `<a class="versus-team ${cls}" href="${teamClubPath(data, team.id)}">${teamBadge(data, team, true)}<h2>${esc(team.name)}</h2><p class="muted">Série ${g.letter}${s.played ? ` · ${s.position}.º · ${s.points} pts` : ''}</p><div class="form-strip">${an.form.map(r => `<span class="form-chip form-${r}">${r}</span>`).join('') || '<span class="muted small">sem jogos</span>'}</div></a>`;
   const h2h = data.matches.filter(m => m.phaseId === phaseId && [m.homeId, m.awayId].includes(teamA.id) && [m.homeId, m.awayId].includes(teamB.id));
   const row = (label, a, b, opts = {}) => {
     const aWins = opts.lower ? a < b : a > b, bWins = opts.lower ? b < a : b > a, max = Math.max(a ?? 0, b ?? 0, 0.0001);
     const v = x => Math.round((x ?? 0) / max * 100), fmt = x => `${number(x, opts.digits ?? 1)}${opts.pct ? '%' : ''}`;
     return `<div class="duel-row"><strong class="duel-a ${aWins ? 'win' : ''}">${fmt(a)}</strong><div class="duel-mid"><span>${esc(label)}${opts.lower ? ' <small>(menos é melhor)</small>' : ''}</span><div class="duel-bars" aria-hidden="true"><span class="dbar dbar-a ${aWins ? 'win' : ''}" style="--v:${v(a)}%"></span><span class="dbar dbar-b ${bWins ? 'win' : ''}" style="--v:${v(b)}%"></span></div></div><strong class="duel-b ${bWins ? 'win' : ''}">${fmt(b)}</strong></div>`;
   };
-  return `${head}${form}<section class="versus-hero panel">${side(teamA, gA, sA, A, 'team-a')}<span class="versus-x" aria-hidden="true">×</span>${side(teamB, gB, sB, B, 'team-b')}</section><section class="section panel duel"><div class="panel-heading"><h2>Os números</h2><span class="subtle-label">${A.all.played} e ${B.all.played} jogos</span></div>${row('Pontos por jogo', per(A.all.points, A.all.played), per(B.all.points, B.all.played), { digits: 2 })}${row('Aproveitamento', A.efficiency === null ? null : Math.round(A.efficiency * 100), B.efficiency === null ? null : Math.round(B.efficiency * 100), { digits: 0, pct: true })}${row('Golos marcados por jogo', per(A.all.goalsFor, A.all.played), per(B.all.goalsFor, B.all.played))}${row('Golos sofridos por jogo', per(A.all.goalsAgainst, A.all.played), per(B.all.goalsAgainst, B.all.played), { lower: true })}${row('Jogos sem sofrer', A.cleanSheets, B.cleanSheets, { digits: 0 })}${row('Vitórias', A.all.wins, B.all.wins, { digits: 0 })}</section><section class="section">${heading('Confronto direto', h2h.length ? 'Quando se encontraram' : 'Ainda sem confronto direto', h2h.length ? '' : 'Não há jogos entre estas equipas nesta fase.')}${h2h.length ? matchGrid(data, h2h) : ''}</section>`;
+  return `${head}${form}<section class="versus-hero panel">${side(teamA, gA, sA, A, 'team-a')}<span class="versus-x" aria-hidden="true">×</span>${side(teamB, gB, sB, B, 'team-b')}</section>${!A.all.played && !B.all.played ? `<section class="section panel">${phaseNotStarted(data, gA)}</section>` : `<section class="section panel duel"><div class="panel-heading"><h2>Os números</h2><span class="subtle-label">${A.all.played} e ${B.all.played} jogos</span></div>${row('Pontos por jogo', per(A.all.points, A.all.played), per(B.all.points, B.all.played), { digits: 2 })}${row('Aproveitamento', A.efficiency === null ? null : Math.round(A.efficiency * 100), B.efficiency === null ? null : Math.round(B.efficiency * 100), { digits: 0, pct: true })}${row('Golos marcados por jogo', per(A.all.goalsFor, A.all.played), per(B.all.goalsFor, B.all.played))}${row('Golos sofridos por jogo', per(A.all.goalsAgainst, A.all.played), per(B.all.goalsAgainst, B.all.played), { lower: true })}${row('Jogos sem sofrer', A.cleanSheets, B.cleanSheets, { digits: 0 })}${row('Vitórias', A.all.wins, B.all.wins, { digits: 0 })}</section>`}<section class="section">${heading('Confronto direto', h2h.some(m => m.status === 'finished') ? 'Quando se encontraram' : h2h.length ? 'Quando se encontram' : 'Ainda sem confronto direto', h2h.length ? '' : 'Não há jogos entre estas equipas nesta fase.')}${h2h.length ? matchGrid(data, h2h) : ''}</section>`;
 }
 function playerProfile(data, id) {
   const back = `<a class="back-link" href="/marcadores">← Bota de Ouro</a>`;
@@ -317,8 +317,16 @@ function insights(data, team, group, fixtures) {
   if (left) list.push(['calendar', `Faltam ${plural(left, 'jogo', 'jogos')} nesta fase: ${left * 3} pontos ainda em jogo.${s.position > 1 && s.points + left * 3 >= leader.points ? ' Ainda dá para chegar aos pontos do 1.º.' : ''}`]);
   return `<ul class="insights">${list.map(([i, t]) => `<li>${icon(i)}<span>${t}</span></li>`).join('')}</ul>`;
 }
+/** The phases of a team as labels. The numbers of the page follow `fase`; the scorers can also be added up (`golos`). */
+function phaseChips(label, options, active, href) {
+  return options.length < 2 ? '' : `<nav class="phase-chips" aria-label="${esc(label)}">${options.map(([id, name]) => `<a href="${esc(href(id))}" data-keep-scroll${id === active ? ' aria-current="true"' : ''}>${esc(name)}</a>`).join('')}</nav>`;
+}
+function phaseNotStarted(data, group) {
+  const first = firstDate(data, m => m.groupId === group.id), name = phaseById(data, group.phaseId).name;
+  return `<div class="pending-state">${icon('clock')}<h3>${esc(first ? `A ${name} começa ${dateLabel(first).toLowerCase()}` : `${name} ainda sem jogos`)}</h3><p>Os números aparecem aqui com os primeiros resultados.</p></div>`;
+}
 function rivalChips(data, team, group, rivalId) {
-  return `<nav class="rival-chips" aria-label="Comparar com"><span class="muted small">Comparar com:</span>${group.teamIds.filter(id => id !== team.id).map(id => `<a href="/minha-equipa?equipa=${team.id}&vs=${id}" data-keep-scroll${id === rivalId ? ' aria-current="true"' : ''}>${teamBadge(data, id)}${esc(teamById(data, id).name)}</a>`).join('')}</nav>`;
+  return `<nav class="rival-chips" aria-label="Comparar com"><span class="muted small">Comparar com:</span>${group.teamIds.filter(id => id !== team.id).map(id => `<a href="/minha-equipa?equipa=${team.id}&fase=${group.phaseId}&vs=${id}" data-keep-scroll${id === rivalId ? ' aria-current="true"' : ''}>${teamBadge(data, id)}${esc(teamById(data, id).name)}</a>`).join('')}</nav>`;
 }
 /** One team's game in a given round of a group, in words: "V 3–1 vs CRC Távora". */
 function roundGame(data, teamId, groupId, round) {
@@ -356,16 +364,16 @@ function dnaSection(data, team, group, rivalId) {
   series.push({ label: team.name, role: 'me', raw: table.get(team.id), score: score(table.get(team.id)) });
   return radarChart({ title: 'O ADN da equipa', axes, series, caption: 'Quanto mais perto da ponta, melhor. Forma: pontos nos últimos 5 jogos.' });
 }
-function teamScorersPanel(data, team) {
+function teamScorersPanel(data, team, scope = 'total') {
   if (data.publication.scorerNames !== 'public') return privateScorers(data);
-  const list = rankScorers(scorersFor(data, 'total').filter(s => s.teamId === team.id));
-  const overall = new Map(rankScorers(scorersFor(data, 'total')).map(s => [s.id, s]));
-  const teamGoals = data.groups.flatMap(g => g.standings).filter(s => s.teamId === team.id).reduce((n, s) => n + s.goalsFor, 0);
-  if (!list.length) return `<p class="muted">Ainda sem marcadores identificados.</p>`;
+  const list = rankScorers(scorersFor(data, scope).filter(s => s.teamId === team.id));
+  const overall = new Map(rankScorers(scorersFor(data, scope)).map(s => [s.id, s]));
+  const teamGoals = data.groups.filter(g => scope === 'total' || g.phaseId === scope).flatMap(g => g.standings).filter(s => s.teamId === team.id).reduce((n, s) => n + s.goalsFor, 0);
+  if (!list.length) return `<p class="muted">${scope === 'total' ? 'Ainda sem marcadores identificados.' : `Ainda sem golos na ${esc(scorerScopes[scope])}.`}</p>`;
   const max = list[0].goals;
   const row = s => `<li><span class="scorer-rank">${s.rank}.${s.tied ? '<small>=</small>' : ''}</span><div class="share-main"><a class="player-link" href="/jogadores/${esc(s.id)}"><strong>${esc(s.name)}</strong></a><small>${overall.get(s.id).rank}.º na Bota de Ouro · ${teamGoals ? Math.round(s.goals / teamGoals * 100) : 0}% dos golos da equipa</small><span class="share-track" aria-hidden="true"><span style="--v:${(s.goals / max * 100).toFixed(1)}%"></span></span></div><strong class="goal-count">${s.goals}<small>${s.goals === 1 ? 'golo' : 'golos'}</small></strong></li>`;
   const top = list.slice(0, 5), rest = list.slice(5);
-  return `<ol class="share-list">${top.map(row).join('')}</ol>${rest.length ? `<details class="more-scorers"><summary>Ver todos (${list.length} jogadores)</summary><ol class="share-list">${rest.map(row).join('')}</ol></details>` : ''}<p class="muted small">Acumulado das duas fases.</p>`;
+  return `<ol class="share-list">${top.map(row).join('')}</ol>${rest.length ? `<details class="more-scorers"><summary>Ver todos (${list.length} jogadores)</summary><ol class="share-list">${rest.map(row).join('')}</ol></details>` : ''}${scope === 'total' ? '<p class="muted small">Acumulado das duas fases.</p>' : ''}`;
 }
 function myTeam(data, url) {
   const asked = url.searchParams.get('equipa');
@@ -379,22 +387,30 @@ function myTeam(data, url) {
   const following = prefs.myTeam === team.id;
   const s = statsGroup && teamStanding(data, team.id, statsGroup.phaseId);
   const form = statsGroup ? teamAnalysis(data, team.id, statsGroup.phaseId).form : [];
-  const others = statsGroup ? statsGroup.standings.filter(x => x.teamId !== team.id) : [];
+  // The phase on show: the one asked for, or the one being played.
+  const shown = groups.find(g => g.phaseId === url.searchParams.get('fase')) ?? groups.find(g => g.phaseId === livePhase(data).id) ?? current;
+  const played = Boolean(shown && teamStanding(data, team.id, shown.phaseId)?.played);
+  const others = shown ? shown.standings.filter(x => x.teamId !== team.id) : [];
   const askedRival = url.searchParams.get('vs');
-  const rivalId = statsGroup?.teamIds.includes(askedRival) && askedRival !== team.id ? askedRival : (others[0]?.teamId ?? null);
+  const rivalId = shown?.teamIds.includes(askedRival) && askedRival !== team.id ? askedRival : (others[0]?.teamId ?? null);
   const where = [current && current !== statsGroup ? `${phaseById(data, current.phaseId).name} · Série ${current.letter}` : null, statsGroup && s?.played ? `${phaseById(data, statsGroup.phaseId).name} · Série ${statsGroup.letter} · ${team.withdrawn ? 'desistiu' : `${s.position}.º lugar · ${s.points} pts`}` : null].filter(Boolean).join(' — ');
   const colors = club.colors ? ` style="--club-1:${club.colors.primary};--club-2:${club.colors.secondary}"` : '';
   const hero = `<header class="my-hero${club.colors ? ' has-colors' : ''}"${colors}>${teamBadge(data, team, true)}<div class="my-hero-text"><p class="eyebrow">${following ? '★ A minha equipa' : 'Equipa'} · ${esc(data.competition.season)}</p><h1 tabindex="-1">${esc(team.name)}</h1><p class="muted">${where ? esc(where) : 'Ainda sem série definida'}</p>${form.length ? `<div class="form-strip" aria-label="Últimos jogos: ${form.map(r => ({ V: 'vitória', E: 'empate', D: 'derrota' })[r]).join(', ')}">${form.map(r => `<span class="form-chip form-${r}">${r}</span>`).join('')}</div>` : ''}</div><div class="my-actions">${following ? `<span class="following-tag">${icon('check')} A tua equipa</span><a class="reset-link" href="/minha-equipa?escolher=1">Mudar de equipa</a>` : `<button type="button" class="button" data-follow="${team.id}">${icon('shield')} Seguir esta equipa</button><a class="reset-link" href="/minha-equipa?escolher=1">Escolher outra</a>`}</div></header>`;
   if (team.withdrawn) return `${hero}<p class="notice">${icon('info')}<span>Esta equipa desistiu da prova. Os jogos já disputados continuam no histórico.</span></p><section class="section">${heading('O percurso', 'Jogos disputados')}${matchGrid(data, fixtures.played)}</section>`;
   const next = fixtures.upcoming[0];
+  const phases = groups.map(g => [g.phaseId, phaseById(data, g.phaseId).name]);
+  const scopes = [...phases, ['total', scorerScopes.total]], asGoals = url.searchParams.get('golos');
+  const scope = scopes.some(([id]) => id === asGoals) ? asGoals : shown?.phaseId ?? 'total';
+  const link = change => `/minha-equipa?${new URLSearchParams(Object.entries({ equipa: team.id, fase: shown?.phaseId, vs: askedRival, golos: asGoals, ...change }).filter(([, v]) => v))}`;
+  const chips = label => phaseChips(label, phases, shown?.phaseId, id => link({ fase: id }));
   return `${hero}
   <section class="section my-next">${next ? nextMatchPanel(data, team, next) : `<div class="panel">${emptyState('Sem próximos jogos marcados', 'Quando houver novas datas, aparecem aqui.')}</div>`}</section>
   <section class="section">${heading('Jornada a jornada', 'Calendário da época', `${plural(fixtures.upcoming.length, 'jornada por jogar', 'jornadas por jogar')}.`)}${seasonCalendar(data, team, fixtures)}</section>
-  ${statsGroup && s?.played ? `<section class="section">${heading(`${phaseById(data, statsGroup.phaseId).name} · Série ${statsGroup.letter}`, 'Em resumo')}${insights(data, team, statsGroup, fixtures)}</section>
-  <section class="section">${heading('', 'Comparar com outra equipa da série', '')}<div class="panel my-compare">${rivalChips(data, team, statsGroup, rivalId)}${raceSection(data, team, statsGroup, rivalId)}<div class="dna-grid">${dnaSection(data, team, statsGroup, rivalId)}<div class="dna-side"><h3>Os números, lado a lado</h3>${rivalId ? (() => { const A = teamAnalysis(data, team.id, statsGroup.phaseId), B = teamAnalysis(data, rivalId, statsGroup.phaseId), per = (x, k) => x.all.played ? x.all[k] / x.all.played : null, rival = teamById(data, rivalId).name; return `${compareBars({ label: 'Pontos por jogo', a: per(A, 'points'), b: per(B, 'points'), bLabel: rival, digits: 2 })}${compareBars({ label: 'Golos marcados por jogo', a: per(A, 'goalsFor'), b: per(B, 'goalsFor'), bLabel: rival })}${compareBars({ label: 'Golos sofridos por jogo', a: per(A, 'goalsAgainst'), b: per(B, 'goalsAgainst'), bLabel: rival, lowerIsBetter: true })}`; })() : ''}<a class="text-link compare-link" href="/comparar?fase=${statsGroup.phaseId}&a=${team.id}${rivalId ? `&b=${rivalId}` : ''}">Comparação completa ${icon('arrow')}</a></div></div></div></section>` : ''}
-  <section class="section">${heading('Cada golo conta', 'Os marcadores da equipa')}<div class="panel team-scorers-panel">${teamScorersPanel(data, team)}</div></section>
-  ${statsGroup && s?.played ? `<section class="section">${heading('Dentro dos números', 'A época da equipa')}<div class="panel analysis-details">${teamAnalysisSection(data, team, statsGroup, { showScorers: false, showPoints: false })}</div></section>
-  <section class="section"><div class="panel"><div class="panel-heading"><h2>Classificação · Série ${statsGroup.letter}</h2><span class="subtle-label">${esc(phaseById(data, statsGroup.phaseId).name)}</span></div>${standings(data, statsGroup, { highlight: team.id })}</div></section>` : ''}
+  ${played ? `<section class="section">${heading('', 'Em resumo', `${phaseById(data, shown.phaseId).name} · Série ${shown.letter}`)}${insights(data, team, shown, fixtures)}</section>` : ''}
+  ${shown ? `<section class="section">${heading('', 'Comparar com outra equipa da série', '', chips('Fase da comparação'))}${!played ? `<div class="panel">${phaseNotStarted(data, shown)}</div>` : `<div class="panel my-compare">${rivalChips(data, team, shown, rivalId)}${raceSection(data, team, shown, rivalId)}<div class="dna-grid">${dnaSection(data, team, shown, rivalId)}<div class="dna-side"><h3>Os números, lado a lado</h3>${rivalId ? (() => { const A = teamAnalysis(data, team.id, shown.phaseId), B = teamAnalysis(data, rivalId, shown.phaseId), per = (x, k) => x.all.played ? x.all[k] / x.all.played : null, rival = teamById(data, rivalId).name; return `${compareBars({ label: 'Pontos por jogo', a: per(A, 'points'), b: per(B, 'points'), bLabel: rival, digits: 2 })}${compareBars({ label: 'Golos marcados por jogo', a: per(A, 'goalsFor'), b: per(B, 'goalsFor'), bLabel: rival })}${compareBars({ label: 'Golos sofridos por jogo', a: per(A, 'goalsAgainst'), b: per(B, 'goalsAgainst'), bLabel: rival, lowerIsBetter: true })}`; })() : ''}<a class="text-link compare-link" href="/comparar?fase=${shown.phaseId}&a=${team.id}${rivalId ? `&b=${rivalId}` : ''}">Comparação completa ${icon('arrow')}</a></div></div></div>`}</section>` : ''}
+  <section class="section">${heading('Cada golo conta', 'Os marcadores da equipa', '', phaseChips('Fase dos marcadores', scopes, scope, id => link({ golos: id })))}<div class="panel team-scorers-panel">${teamScorersPanel(data, team, scope)}</div></section>
+  ${shown ? `<section class="section">${heading('Dentro dos números', 'A época da equipa', '', chips('Fase dos números'))}${!played ? `<div class="panel">${phaseNotStarted(data, shown)}</div>` : `<div class="panel analysis-details">${teamAnalysisSection(data, team, shown, { showScorers: false, showPoints: false })}</div>`}</section>
+  <section class="section"><div class="panel"><div class="panel-heading"><h2>Classificação · Série ${shown.letter}</h2>${chips('Fase da classificação') || `<span class="subtle-label">${esc(phaseById(data, shown.phaseId).name)}</span>`}</div>${standings(data, shown, { highlight: team.id })}</div></section>` : ''}
   <p class="page-actions">${textLink(`/clubes/${club.slug}`, `Perfil do clube · ${club.name}`)}</p>`;
 }
 export function notFound() {
